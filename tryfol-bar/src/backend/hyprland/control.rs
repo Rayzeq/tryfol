@@ -40,12 +40,15 @@ pub async fn windows() -> anyhow::Result<Vec<WindowInfos>> {
 
 // TODO: there are a lot of other ways to change workspaces
 pub async fn change_workspace(id: WorkspaceId) -> anyhow::Result<()> {
-	dispatch(&("workspace ".to_owned() + &id.to_string())).await
+	dispatch(&format!("hl.dsp.focus({{ workspace = {id} }})")).await
 }
 
 // TODO: there are a lot of different selectors
 pub async fn close_window(address: WindowAddress) -> anyhow::Result<()> {
-	dispatch(&("closewindow address:".to_owned() + &address.to_string())).await
+	dispatch(&format!(
+		r#"hl.dsp.window.close({{ window = "address:{address}" }})"#
+	))
+	.await
 }
 
 async fn dispatch(dispatcher: &str) -> anyhow::Result<()> {
