@@ -29,7 +29,7 @@ pub enum Workspace {
 #[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct WorkspaceInfos {
-	pub id: WorkspaceId,
+	pub id: Option<WorkspaceId>,
 	pub name: String,
 	pub monitor: String,
 	#[serde(rename = "monitorID")]
@@ -115,16 +115,6 @@ impl<'de> Deserialize<'de> for Workspace {
 	{
 		let raw = RawWorkspace::deserialize(deserializer)?;
 		Ok(Self::from(raw.id, raw.name))
-	}
-}
-
-impl WorkspaceInfos {
-	pub const fn is_regular(&self) -> bool {
-		!self.is_special()
-	}
-
-	pub const fn is_special(&self) -> bool {
-		self.id < 0
 	}
 }
 

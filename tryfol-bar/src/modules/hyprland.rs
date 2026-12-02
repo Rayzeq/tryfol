@@ -14,7 +14,7 @@ use regex::Regex;
 
 use crate::{
 	HasTooltip, Japanese,
-	backend::hyprland::{self, Workspace, WorkspaceId, WorkspaceInfos},
+	backend::hyprland::{self, Workspace, WorkspaceId},
 };
 
 const AUTOKILL: &[&str] = &["Update - Sublime Text", "Update - Sublime Merge"];
@@ -87,15 +87,15 @@ impl ModulesInner {
 		for workspace in hyprland::workspaces()
 			.await?
 			.into_iter()
-			.filter(WorkspaceInfos::is_regular)
+			.filter_map(|w| w.id)
 		{
-			self.add_workspace(workspace.id);
+			self.add_workspace(workspace);
 		}
 
 		let active_workspace = hyprland::active_workspace().await?;
-		if active_workspace.is_regular() {
-			self.workspace_map[&active_workspace.id].add_css_class("active");
-			self.active_workspace = Some(active_workspace.id);
+		if let Some(active_id) = active_workspace.id {
+			self.workspace_map[&active_id].add_css_class("active");
+			self.active_workspace = Some(active_id);
 		}
 
 		if let Some(active_window) = hyprland::active_window().await? {
