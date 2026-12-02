@@ -17,7 +17,7 @@ A custom Wayland bar written in Rust + GTK4.
 ## TODO List (excluding refactors)
 
 - Full Bluetooth control (to replace `blueman-manager`)
-  - Investigate where connection notifications originate (likely KDE, but may be Blueman or something else), and implement them.
+  - Investigate where connection notifications originate (likely KDE, but may be Blueman or something else), and implement them. Seem to be blueman-applet
   - Don't forget to display battery levels somewhere (change icon color depending on battery level, and show precise level in tooltip)
   - If possible, enable bluetooth when trying to connect device (is it possible to list unconnected devices when bluetooth is disabled ?) and disable bluetooth when last device is disconnected
 - Full network control (to replace `nm-applet`)
@@ -38,6 +38,7 @@ A custom Wayland bar written in Rust + GTK4.
 - Replace all Infaillible with !
 - Network: add ping with router and with internet
 - Network: if ping with the routeur exceed a thresold, disconnect and reconnect (in Daemon)
+- Network: connection notifications like nm-applet
 - Cpu: make orange when 1 core is at 100%
 - Integration with upower ?
 - Mpris: icons using DesktopEntry
