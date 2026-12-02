@@ -1,6 +1,12 @@
 //! Read / Write traits to send values over IPC
 
-use std::{borrow::Cow, future::Future, io};
+use std::{
+	borrow::Cow,
+	collections::HashMap,
+	future::Future,
+	hash::{BuildHasher, Hash},
+	io,
+};
 
 use anyhow::{Context, bail};
 use thiserror::Error;
@@ -94,6 +100,9 @@ simple_read_impl!(i16, read_i16);
 simple_read_impl!(i32, read_i32);
 simple_read_impl!(i64, read_i64);
 
+simple_read_impl!(f32, read_f32);
+simple_read_impl!(f64, read_f64);
+
 macro_rules! tuple_read_impl {
     ($t:ident $($ts:ident)*) => {
         impl<$t, $($ts),*> Read for ($t, $($ts,)*)
@@ -119,6 +128,20 @@ macro_rules! tuple_read_impl {
 }
 
 tuple_read_impl!(A B C D E F G H I J K L M N O P);
+
+impl<T> Read for Box<T>
+where
+	T: Read,
+{
+	type Error = T::Error;
+
+	async fn read(stream: &mut (impl AsyncRead + Unpin + Send)) -> Result<Self, Self::Error>
+	where
+		Self: Sized,
+	{
+		T::read(stream).await.map(Self::new)
+	}
+}
 
 impl Read for String {
 	type Error = anyhow::Error;
@@ -176,6 +199,39 @@ where
 					.await
 					.with_context(|| format!("while reading element {i}"))?,
 			);
+		}
+
+		Ok(result)
+	}
+}
+
+#[expect(
+	clippy::implicit_hasher,
+	reason = "false positive, isn't possible with most constructors"
+)]
+impl<K, V> Read for HashMap<K, V>
+where
+	K: Send + Read + Eq + Hash,
+	V: Send + Read,
+	K::Error: Send,
+	V::Error: Send,
+	anyhow::Error: From<K::Error> + From<V::Error>,
+{
+	type Error = anyhow::Error;
+
+	async fn read(stream: &mut (impl AsyncRead + Unpin + Send)) -> Result<Self, Self::Error>
+	where
+		Self: Sized,
+	{
+		let len: usize = usize::try_from(u64::read(stream).await?)
+			.context("length exceeds platform capacity")?;
+
+		let mut result = Self::with_capacity(len);
+		for i in 0..len {
+			let (k, v) = <(K, V)>::read(stream)
+				.await
+				.with_context(|| format!("while reading element {i}"))?;
+			result.insert(k, v);
 		}
 
 		Ok(result)
@@ -259,9 +315,12 @@ simple_write_impl!(i16, write_i16);
 simple_write_impl!(i32, write_i32);
 simple_write_impl!(i64, write_i64);
 
+simple_write_impl!(f32, write_f32);
+simple_write_impl!(f64, write_f64);
+
 macro_rules! tuple_write_impl {
     ($t:ident $($ts:ident)*) => {
-        #[allow(non_snake_case)]
+        #[expect(non_snake_case, reason="variable named same as generics")]
         impl<$t, $($ts),*> Write for ($t, $($ts,)*)
         where
             $t: Write + Sync,
@@ -289,6 +348,20 @@ macro_rules! tuple_write_impl {
 }
 
 tuple_write_impl!(A B C D E F G H I J K L M N O P);
+
+impl<T> Write for Box<T>
+where
+	T: Sync + Write,
+{
+	type Error = T::Error;
+
+	async fn write(
+		&self,
+		stream: &mut (impl AsyncWrite + Unpin + Send),
+	) -> Result<(), Self::Error> {
+		T::write(self, stream).await
+	}
+}
 
 impl Write for str {
 	type Error = io::Error;
@@ -398,6 +471,29 @@ where
 	}
 }
 
+impl<K, V, S> Write for HashMap<K, V, S>
+where
+	K: Sync + Write + 'static,
+	V: Sync + Write + 'static,
+	S: Sync + BuildHasher,
+	anyhow::Error: From<K::Error> + From<V::Error>,
+{
+	type Error = anyhow::Error;
+
+	async fn write(
+		&self,
+		stream: &mut (impl AsyncWrite + Unpin + Send),
+	) -> Result<(), Self::Error> {
+		(self.len() as u64).write(stream).await?;
+
+		for item in self {
+			item.write(stream).await?;
+		}
+
+		Ok(())
+	}
+}
+
 ipc_macros::__impl_rw_for_external! {
 	enum Result<T, E> {
 		Ok(T),
@@ -412,7 +508,7 @@ ipc_macros::__impl_rw_for_external! {
 		}
 }
 
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, reason = "unwrap in tests is ok")]
 #[cfg(test)]
 mod tests {
 	use tokio::io::{BufReader, BufWriter};
