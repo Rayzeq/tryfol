@@ -3,18 +3,15 @@
 
 use std::collections::HashMap;
 
-use zbus::{
-	proxy,
-	zvariant::{ObjectPath, OwnedValue, Value},
-};
+use serde::{Deserialize, Serialize};
+use zbus::{ObjectPath, OwnedVariant, proxy};
 
 /// An time in microseconds
 pub type Time = i64;
 pub type TrackId<'a> = ObjectPath<'a>;
 
-#[derive(
-	Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::EnumString, strum::Display,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, zbus::Type)]
+#[zbus(signature = "s")]
 pub enum PlaybackStatus {
 	Playing,
 	Paused,
@@ -22,8 +19,9 @@ pub enum PlaybackStatus {
 }
 
 #[derive(
-	Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::EnumString, strum::Display,
+	Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize, zbus::Type,
 )]
+#[zbus(signature = "s")]
 pub enum LoopStatus {
 	None,
 	Track,
@@ -72,7 +70,7 @@ pub trait Player {
 	fn set_shuffle(&self, value: bool) -> zbus::Result<()>;
 
 	#[zbus(property)]
-	fn metadata(&self) -> zbus::Result<HashMap<String, OwnedValue>>;
+	fn metadata(&self) -> zbus::Result<HashMap<String, OwnedVariant>>;
 
 	#[zbus(property)]
 	fn volume(&self) -> zbus::Result<f64>;
@@ -99,34 +97,6 @@ pub trait Player {
 
 	#[zbus(property)]
 	fn can_control(&self) -> zbus::Result<bool>;
-}
-
-impl TryFrom<OwnedValue> for PlaybackStatus {
-	type Error = zbus::zvariant::Error;
-
-	fn try_from(value: OwnedValue) -> Result<Self, Self::Error> {
-		let value: String = value.try_into()?;
-		value
-			.parse()
-			.map_err(|e: strum::ParseError| zbus::zvariant::Error::Message(e.to_string()))
-	}
-}
-
-impl TryFrom<OwnedValue> for LoopStatus {
-	type Error = zbus::zvariant::Error;
-
-	fn try_from(value: OwnedValue) -> Result<Self, Self::Error> {
-		let value: String = value.try_into()?;
-		value
-			.parse()
-			.map_err(|e: strum::ParseError| zbus::zvariant::Error::Message(e.to_string()))
-	}
-}
-
-impl From<LoopStatus> for Value<'_> {
-	fn from(value: LoopStatus) -> Self {
-		Value::Str(value.to_string().into())
-	}
 }
 
 impl PlayerProxy<'static> {

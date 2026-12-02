@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use zbus::{proxy, zvariant::OwnedValue};
+use zbus::{OwnedVariant, proxy};
 
 /// A DBus interface to expose menus on DBus.
 ///
@@ -110,7 +110,7 @@ pub trait DbusMenu {
 		// The revision number of the layout. For matching with `layout_updated` signals.
 		u32,
 		// The layout, as a recursive structure.
-		(i32, HashMap<String, OwnedValue>, Vec<OwnedValue>),
+		(i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>),
 	)>;
 
 	/// Returns the list of items which are children of `parent_id`.
@@ -127,7 +127,7 @@ pub trait DbusMenu {
 			// the item id
 			i32,
 			// the requested item properties
-			HashMap<String, OwnedValue>,
+			HashMap<String, OwnedVariant>,
 		)>,
 	>;
 
@@ -140,7 +140,7 @@ pub trait DbusMenu {
 		id: i32,
 		// The name of the property to get
 		name: &str,
-	) -> zbus::Result<OwnedValue>;
+	) -> zbus::Result<OwnedVariant>;
 
 	/// This is called by the applet to notify the application an event happened on a menu item.
 	/// `event_id` can be one of the following:
@@ -156,7 +156,7 @@ pub trait DbusMenu {
 		// The type of event
 		r#type: &str,
 		// Event-specific data
-		data: OwnedValue,
+		data: OwnedVariant,
 		// The time that the event occured if available or the time the message was sent if not
 		timestamp: u32,
 	) -> zbus::Result<()>;
@@ -167,7 +167,7 @@ pub trait DbusMenu {
 		&self,
 		// An array of all the events that should be passed. This tuple should match the
 		// parameters of the 'Event' signal. Which is roughly: id, event_id, data and timestamp.
-		events: &[(i32, &str, OwnedValue, u32)],
+		events: &[(i32, &str, OwnedVariant, u32)],
 	) -> zbus::Result<
 		// A list of menuitem IDs that couldn't be found. If none of the ones in the list
 		// can be found, a DBus error is returned.
@@ -232,7 +232,7 @@ pub trait DbusMenu {
 	#[zbus(signal)]
 	fn items_properties_updated(
 		&self,
-		updated_props: Vec<(i32, HashMap<String, OwnedValue>)>,
+		updated_props: Vec<(i32, HashMap<String, OwnedVariant>)>,
 		removed_props: Vec<(i32, Vec<String>)>,
 	) -> zbus::Result<()>;
 

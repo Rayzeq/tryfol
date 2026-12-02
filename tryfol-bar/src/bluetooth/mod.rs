@@ -15,9 +15,8 @@ use gtk4 as gtk;
 use lazy_static::lazy_static;
 use tokio::process::Command;
 use zbus::{
-	Connection,
+	Connection, ObjectPath,
 	fdo::{ObjectManagerProxy, PropertiesProxy},
-	zvariant::ObjectPath,
 };
 
 use crate::HasTooltip;
@@ -177,7 +176,6 @@ where
 
 	let device = DeviceProxy::builder(connection)
 		.path(object_path.to_owned())
-		.unwrap()
 		.build()
 		.await
 		.unwrap();

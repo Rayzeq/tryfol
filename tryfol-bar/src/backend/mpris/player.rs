@@ -4,10 +4,9 @@ use futures::StreamExt;
 use gtk4::glib;
 use log::{error, warn};
 use zbus::{
-	Connection,
+	Connection, Variant,
 	fdo::{DBusProxy, PropertiesChangedArgs, PropertiesProxy},
 	names::{InterfaceName, OwnedBusName},
-	zvariant::{self, Value},
 };
 
 use super::raw::PlayerProxy;
@@ -104,7 +103,7 @@ impl Player {
 			.metadata()
 			.await?
 			.remove("xesam:artist")
-			.map(|artists| -> zvariant::Result<Vec<String>> { artists.try_into() })
+			.map(|artists| -> zbus::Result<Vec<String>> { artists.try_into() })
 			.transpose()?
 			.unwrap_or_default()
 			.into_iter()
@@ -221,7 +220,7 @@ impl Player {
 
 	pub fn connect_on_properties_changed<F, G>(&self, callback: F)
 	where
-		F: Fn(InterfaceName, HashMap<&str, Value>, Cow<[&str]>) -> G + 'static,
+		F: Fn(InterfaceName, HashMap<&str, Variant>, Cow<[&str]>) -> G + 'static,
 		G: Future,
 	{
 		let proxy = self.properties.clone();

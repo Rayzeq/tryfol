@@ -2,7 +2,7 @@
 
 use std::os::fd::RawFd;
 
-use zbus::{proxy, zvariant::ObjectPath};
+use zbus::{OwnedObjectPath, proxy};
 
 #[proxy(
 	interface = "org.freedesktop.login1.Session",
@@ -41,7 +41,7 @@ pub trait Session {
 	#[zbus(property(emits_changed_signal = "const"))]
 	fn id(&self) -> zbus::Result<String>;
 	#[zbus(property(emits_changed_signal = "const"))]
-	fn user(&self) -> zbus::Result<(u32, ObjectPath<'_>)>;
+	fn user(&self) -> zbus::Result<(u32, OwnedObjectPath)>;
 	#[zbus(property(emits_changed_signal = "const"))]
 	fn name(&self) -> zbus::Result<String>;
 	#[zbus(property(emits_changed_signal = "const"))]
@@ -51,7 +51,7 @@ pub trait Session {
 	#[zbus(property(emits_changed_signal = "const"), name = "VTNr")]
 	fn vt_number(&self) -> zbus::Result<u32>;
 	#[zbus(property(emits_changed_signal = "const"))]
-	fn seat(&self) -> zbus::Result<(String, ObjectPath<'_>)>;
+	fn seat(&self) -> zbus::Result<(String, OwnedObjectPath)>;
 	#[zbus(property, name = "TTY")]
 	fn tty(&self) -> zbus::Result<String>;
 	#[zbus(property)]

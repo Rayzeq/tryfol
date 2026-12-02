@@ -36,7 +36,7 @@ pub async fn run_host(host: &mut impl Host) -> zbus::Result<Infallible> {
 			.unwrap();
 
 		match connection
-			.request_name_with_flags(&name, RequestNameFlags::DoNotQueue.into())
+			.request_name_with_flags(&name, RequestNameFlags::DO_NOT_QUEUE)
 			.await?
 		{
 			RequestNameReply::PrimaryOwner => break name,

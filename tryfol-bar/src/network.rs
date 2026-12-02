@@ -16,13 +16,14 @@ use libc::RT_TABLE_MAIN;
 use log::error;
 use rtnetlink::{
 	RouteMessageBuilder,
+	packet_core::Parseable,
 	packet_route::{
 		address::AddressAttribute,
 		link::{LinkAttribute, State},
 		route::RouteAttribute,
 	},
 };
-use wl_nl80211::{Nl80211Attr, Nl80211BssInfo, Nl80211Element};
+use wl_nl80211::{Ieee80211Element, Ieee80211Elements, Nl80211Attr, Nl80211BssInfo};
 
 use crate::{FormatFixed, HasTooltip, backend::rfkill};
 
@@ -394,9 +395,10 @@ async fn default_route(
 
 				route.signal_strength = Some(strength.round() as u32);
 			}
-			Nl80211BssInfo::InformationElements(elements) => {
-				for element in elements {
-					if let Nl80211Element::Ssid(ssid) = element {
+			Nl80211BssInfo::RawInformationElements(elements) => {
+				let elements = Ieee80211Elements::parse(&elements).unwrap();
+				for element in elements.0 {
+					if let Ieee80211Element::Ssid(ssid) = element {
 						route.ssid = Some(ssid);
 					}
 				}

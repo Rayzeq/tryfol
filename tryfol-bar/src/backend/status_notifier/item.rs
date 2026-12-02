@@ -43,8 +43,8 @@ impl Item {
 		let path = "/".to_owned() + path;
 
 		let proxy = ItemProxy::builder(connection)
-			.destination(bus_name.to_owned())?
-			.path(path)?
+			.destination(bus_name.to_owned())
+			.path(path)
 			.build()
 			.await?;
 

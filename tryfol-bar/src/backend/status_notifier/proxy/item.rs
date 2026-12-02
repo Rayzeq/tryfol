@@ -1,18 +1,16 @@
 use serde::{Deserialize, Serialize};
-use zbus::{
-	proxy,
-	zvariant::{self, OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, proxy};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, zvariant::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, zbus::Type)]
 #[serde(rename_all = "lowercase")]
-#[zvariant(signature = "s")]
+#[zbus(signature = "s")]
 pub enum Orientation {
 	Horizontal,
 	Vertical,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, strum::EnumString)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, zbus::Type)]
+#[zbus(signature = "s")]
 pub enum Category {
 	/// The item describes the status of a generic application, for instance the current state of a media player.
 	///
@@ -32,20 +30,8 @@ pub enum Category {
 	Hardware,
 }
 
-#[derive(
-	Debug,
-	Clone,
-	Copy,
-	PartialEq,
-	Eq,
-	PartialOrd,
-	Ord,
-	Hash,
-	strum::EnumString,
-	zvariant::Type,
-	Deserialize,
-)]
-#[zvariant(signature = "s")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, zbus::Type)]
+#[zbus(signature = "s")]
 pub enum Status {
 	/// The item doesn't convey important information to the user,
 	/// it can be considered an "idle" status and is likely that visualizations will chose to hide it.
@@ -60,7 +46,7 @@ pub enum Status {
 	NeedsAttention,
 }
 
-#[derive(Debug, Clone, zvariant::Value, zvariant::OwnedValue)]
+#[derive(Debug, Clone, zbus::Variant, zbus::OwnedVariant, zbus::Type, Deserialize)]
 pub struct Pixmap {
 	pub width: i32,
 	pub height: i32,
@@ -189,26 +175,4 @@ pub trait Item {
 
 impl ItemProxy<'_> {
 	pub const PATH: &'static str = "/StatusNotifierItem";
-}
-
-impl TryFrom<OwnedValue> for Category {
-	type Error = zvariant::Error;
-
-	fn try_from(value: OwnedValue) -> Result<Self, Self::Error> {
-		let value: String = value.try_into()?;
-		value
-			.parse()
-			.map_err(|e: strum::ParseError| zvariant::Error::Message(e.to_string()))
-	}
-}
-
-impl TryFrom<OwnedValue> for Status {
-	type Error = zvariant::Error;
-
-	fn try_from(value: OwnedValue) -> Result<Self, Self::Error> {
-		let value: String = value.try_into()?;
-		value
-			.parse()
-			.map_err(|e: strum::ParseError| zvariant::Error::Message(e.to_string()))
-	}
 }

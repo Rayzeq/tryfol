@@ -27,7 +27,7 @@ pub fn new() -> Button {
 
 	button.connect_clicked(move |_| {
 		match DateTime::now_local() {
-			Ok(datetime) => calendar.select_day(&datetime),
+			Ok(datetime) => calendar.set_date(&datetime),
 			Err(e) => error!("Cannot get current date: {e}"),
 		}
 		popover.popup();

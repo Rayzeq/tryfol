@@ -1,4 +1,8 @@
-use std::{convert::Infallible, io, os::fd::AsRawFd};
+use std::{
+	convert::Infallible,
+	io,
+	os::fd::{AsRawFd, FromRawFd, OwnedFd},
+};
 
 use anyhow::Context;
 use gtk::{
@@ -183,7 +187,7 @@ impl Device {
 		let socket = MonitorBuilder::new()?
 			.match_subsystem("backlight")?
 			.listen()?;
-		let gio_socket = unsafe { Socket::from_fd(socket.as_raw_fd()) }?;
+		let gio_socket = Socket::from_fd(unsafe { OwnedFd::from_raw_fd(socket.as_raw_fd()) })?;
 
 		loop {
 			SocketExtManual::create_source_future::<Cancellable>(

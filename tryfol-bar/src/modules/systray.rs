@@ -76,7 +76,7 @@ impl status_notifier::Host for Host {
 		let item = match Item::new(id.to_owned(), item).await {
 			Ok(x) => x,
 			Err(e) => {
-				error!("Error while handling new item: {e}");
+				error!("Error while handling new item: {e:?}");
 				return;
 			}
 		};

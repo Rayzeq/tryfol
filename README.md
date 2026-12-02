@@ -34,7 +34,7 @@ A custom Wayland bar written in Rust + GTK4.
     - [Battery notifications](https://kota.nz/battery_notifications_with_udev.html)
     - Playerctl replacement (so the "current player" is consistent across keybinds and the bar)
 - Show USB devices battery if available (logitech mouse)
-- Use a consistent method of displaying errors (all with `Display`)
+- Use a consistent method of displaying errors (all with `Debug`)
 - Replace all Infaillible with !
 - Network: add ping with router and with internet
 - Network: if ping with the routeur exceed a thresold, disconnect and reconnect (in Daemon)

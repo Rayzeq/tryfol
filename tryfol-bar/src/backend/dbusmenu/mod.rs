@@ -15,10 +15,7 @@ use gtk4::{
 };
 use log::{error, warn};
 use tokio::sync::Mutex;
-use zbus::{
-	Connection,
-	zvariant::{self, OwnedValue},
-};
+use zbus::{Connection, OwnedVariant};
 
 mod proxy;
 use proxy::DbusMenuProxy;
@@ -134,7 +131,7 @@ impl DBusMenu {
 	async fn update(
 		&self,
 		revision_number: u32,
-		mut layout: (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>),
+		mut layout: (i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>),
 	) {
 		self.menuitems.lock().await.clear();
 		self.build_menuitem(None, layout.0, &mut layout.1, layout.2)
@@ -156,8 +153,8 @@ impl DBusMenu {
 		&self,
 		parent: Option<Menu>,
 		id: i32,
-		properties: &mut HashMap<String, OwnedValue>,
-		children: Vec<OwnedValue>,
+		properties: &mut HashMap<String, OwnedVariant>,
+		children: Vec<OwnedVariant>,
 	) -> MenuItem {
 		properties
 			.keys()
@@ -221,8 +218,8 @@ impl DBusMenu {
 		&self,
 		parent: Option<Menu>,
 		id: i32,
-		properties: &mut HashMap<String, OwnedValue>,
-		children: Vec<OwnedValue>,
+		properties: &mut HashMap<String, OwnedVariant>,
+		children: Vec<OwnedVariant>,
 	) -> StandardMenuItem {
 		let item = StandardMenuItem::new(parent.clone());
 
@@ -249,7 +246,7 @@ impl DBusMenu {
 			Some(Err(e)) => error!("Wrong type for `label`: {e:?}"),
 		}
 
-		// using `remove` to gain ownership of the OwnedValue
+		// using `remove` to gain ownership of the OwnedVariant
 		match properties
 			.remove("icon-data")
 			.map(|x| -> Result<Vec<u8>, _> { x.try_into() })
@@ -298,7 +295,7 @@ impl DBusMenu {
 						.event(
 							id,
 							"clicked",
-							zvariant::Str::from("").into(),
+							zbus::Str::from("").into(),
 							SystemTime::now()
 								.duration_since(UNIX_EPOCH)
 								.expect("Time went backwards")
@@ -317,14 +314,14 @@ impl DBusMenu {
 		item
 	}
 
-	async fn build_menu(&self, parent: Option<Menu>, children: Vec<OwnedValue>) -> Menu {
+	async fn build_menu(&self, parent: Option<Menu>, children: Vec<OwnedVariant>) -> Menu {
 		let mut menu = Menu::new(parent);
 
 		for child in children {
 			let (id, mut properties, children): (
 				i32,
-				HashMap<String, OwnedValue>,
-				Vec<OwnedValue>,
+				HashMap<String, OwnedVariant>,
+				Vec<OwnedVariant>,
 			) = match child.try_into() {
 				Ok(x) => x,
 				Err(e) => {
@@ -572,7 +569,8 @@ impl Menu {
 				height / 2
 					- popover.parent().unwrap().height() / 2
 					- padding as i32
-					- border as i32 - even_offset,
+					- border as i32
+					- even_offset,
 			);
 		});
 		self.popover.popup();

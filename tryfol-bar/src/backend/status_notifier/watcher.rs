@@ -4,13 +4,12 @@ use futures::StreamExt;
 use log::error;
 use tokio::sync::Mutex;
 use zbus::{
-	Connection,
+	Connection, OwnedObjectPath,
 	fdo::{DBusProxy, RequestNameFlags, RequestNameReply},
 	interface,
 	message::Header,
 	names::{BusName, OwnedBusName},
 	object_server::SignalEmitter,
-	zvariant::OwnedObjectPath,
 };
 
 use super::proxy::{ItemProxy, WatcherProxy};
@@ -28,14 +27,19 @@ impl Watcher {
 
 	pub async fn get_or_start(connection: &Connection) -> zbus::Result<WatcherProxy<'static>> {
 		let this = Self::default();
-		if !connection.object_server().at(Self::PATH, this).await? {
+		if connection
+			.object_server()
+			.at(Self::PATH, this)
+			.await?
+			.is_some()
+		{
 			error!("A StatusNotifierWatcher object is already running on this connection");
 		}
 
 		// TODO: remove DoNotQueue, and wait for the name to be acquired
 		// this would be useful if there is already a watcher when we start,
 		// but it disappears while were're running
-		let flags = RequestNameFlags::DoNotQueue.into();
+		let flags = RequestNameFlags::DO_NOT_QUEUE;
 		match connection
             .request_name_with_flags(Self::WELL_KNOWN_NAME, flags)
             .await
