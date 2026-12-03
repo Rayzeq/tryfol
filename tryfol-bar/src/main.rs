@@ -37,7 +37,6 @@ fn right_modules(main: &MainWindow) {
 	psutil::Modules::init(main);
 	power::init(main);
 	audio::init(main);
-	powerbutton::init(main);
 }
 
 fn create_window(app: &Application) {

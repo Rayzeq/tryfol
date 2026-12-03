@@ -61,7 +61,7 @@ ApplicationWindow #root {
 			@child Label #clock_label {}
 		}
 
-		Box  {
+		Box {
 			halign: Align::End
 
 			Box #connectivity .module {
@@ -148,8 +148,8 @@ ApplicationWindow #root {
 				}
 			}
 
-			Box #battery .module {
-				Box .left {
+			Box #power .module {
+				Box #battery .left {
 					Label #battery_percentage {}
 
 					Revealer #battery_revealer {
@@ -173,10 +173,6 @@ ApplicationWindow #root {
 			Box #audio .module {
 				Button #audio_input .left {}
 				Button #audio_output {}
-			}
-
-			Button #power .module {
-				label: ""
 			}
 		}
 	}

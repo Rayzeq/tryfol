@@ -181,7 +181,9 @@ popover,
 
 			&:hover {
 				transition: text-shadow 0.6s;
-				text-shadow: 0 0 15px, 0 0 15px;
+				text-shadow:
+					0 0 15px,
+					0 0 15px;
 			}
 
 			&:disabled {
@@ -310,7 +312,7 @@ popover,
 	}
 }
 
-#battery {
+#power {
 	color: $color9;
 
 	.warning {
@@ -338,8 +340,4 @@ popover,
 	button.muted {
 		color: red;
 	}
-}
-
-#power {
-	color: $color11;
 }
