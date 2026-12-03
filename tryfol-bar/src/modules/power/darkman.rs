@@ -1,13 +1,14 @@
 use std::process::Stdio;
 
-use gtk::{Button, glib, prelude::*};
+use gtk::{glib, prelude::*};
 use gtk4 as gtk;
 use log::error;
 use tokio::process::Command;
 
-pub fn new() -> Button {
-	let button = Button::builder().name("darkman").label("").build();
-	button.connect_clicked(|_| {
+use crate::MainWindow;
+
+pub fn init(main: &MainWindow) {
+	main.darkman.connect_clicked(|_| {
 		match Command::new("darkman")
 			.arg("toggle")
 			.stdout(Stdio::null())
@@ -20,6 +21,4 @@ pub fn new() -> Button {
 			Err(e) => error!("Failed to run darkman: {}", e),
 		}
 	});
-
-	button
 }

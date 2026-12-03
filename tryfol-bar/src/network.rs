@@ -7,7 +7,7 @@ use std::{
 
 use futures::TryStreamExt;
 use gtk::{
-	EventControllerMotion, Label, Orientation, Revealer, RevealerTransitionType,
+	EventControllerMotion, Label,
 	glib::{self, clone},
 	prelude::*,
 };
@@ -25,7 +25,7 @@ use rtnetlink::{
 };
 use wl_nl80211::{Ieee80211Element, Ieee80211Elements, Nl80211Attr, Nl80211BssInfo};
 
-use crate::{FormatFixed, HasTooltip, backend::rfkill};
+use crate::{FormatFixed, HasTooltip, MainWindow, backend::rfkill};
 
 #[derive(Debug)]
 struct Route {
@@ -58,25 +58,11 @@ impl Route {
 	}
 }
 
-pub fn new() -> gtk::Box {
-	let container = gtk::Box::new(Orientation::Horizontal, 0);
-	let container2 = container.clone();
-
-	let icon = Label::new(None);
-	// todo: add ping ?
-	let stats = Label::new(None);
-	stats.add_css_class("left");
-	let revealer = Revealer::builder()
-		.transition_type(RevealerTransitionType::SlideRight)
-		.transition_duration(500)
-		.child(&stats)
-		.build();
-	container.append(&revealer);
-	container.append(&icon);
-
+pub fn init(main: &MainWindow) {
 	let connected = Rc::new(Cell::new(false));
 	let connected2 = Rc::clone(&connected);
 
+	let revealer = main.network_revealer.clone();
 	let event_controller = EventControllerMotion::new();
 	event_controller.connect_enter(clone!(
 		#[strong]
@@ -94,13 +80,17 @@ pub fn new() -> gtk::Box {
 			revealer.set_reveal_child(false);
 		}
 	));
-	container.add_controller(event_controller);
+	main.network.add_controller(event_controller);
 
 	let (connection, route_handle, _) = rtnetlink::new_connection().unwrap();
 	tokio::spawn(connection);
 	let (connection, wifi_handle, _) = wl_nl80211::new_connection().unwrap();
 	tokio::spawn(connection);
 
+	let container = main.network.clone();
+	let icon = main.network_icon.clone();
+	// todo: add ping ?
+	let stats = main.network_stats.clone();
 	glib::spawn_future_local(async move {
 		let mut interval = tokio::time::interval(Duration::from_secs(1));
 		let mut route = None;
@@ -110,7 +100,7 @@ pub fn new() -> gtk::Box {
 			interval.tick().await;
 			update(
 				&mut route,
-				&container2,
+				&container,
 				&icon,
 				&stats,
 				&route_handle,
@@ -121,8 +111,6 @@ pub fn new() -> gtk::Box {
 			.await;
 		}
 	});
-
-	container
 }
 
 async fn update(

@@ -4,7 +4,6 @@ use futures::{StreamExt, pin_mut};
 use gtk::{
 	Button, Label,
 	glib::{self, clone},
-	pango::EllipsizeMode,
 	prelude::*,
 };
 use gtk4 as gtk;
@@ -36,51 +35,24 @@ lazy_static! {
 pub struct Modules {
 	pub workspaces: gtk::Box,
 	pub window: Label,
-}
-
-#[derive(Debug)]
-struct ModulesInner {
-	pub workspaces: gtk::Box,
-	pub window: Label,
 	workspace_map: HashMap<WorkspaceId, Button>,
 	active_workspace: Option<WorkspaceId>,
 }
 
 impl Modules {
-	pub fn new() -> Self {
-		let inner = ModulesInner::new();
-		let (workspaces, window) = (inner.workspaces.clone(), inner.window.clone());
+	pub fn init(workspaces: &gtk::Box, window: &Label) {
+		let this = Self {
+			workspaces: workspaces.clone(),
+			window: window.clone(),
+			workspace_map: HashMap::new(),
+			active_workspace: None,
+		};
 
 		glib::spawn_future_local(async move {
-			if let Err(e) = inner.run().await {
+			if let Err(e) = this.run().await {
 				error!("Error in Hyprland module: {e:?}");
 			}
 		});
-
-		Self { workspaces, window }
-	}
-}
-
-impl ModulesInner {
-	pub fn new() -> Self {
-		let workspaces = gtk::Box::builder()
-			.name("workspaces")
-			.css_classes(["module"])
-			.build();
-		let window = Label::builder()
-			.name("window")
-			.css_classes(["module"])
-			.single_line_mode(true)
-			.ellipsize(EllipsizeMode::End)
-			.visible(false)
-			.build();
-
-		Self {
-			workspaces,
-			window,
-			workspace_map: HashMap::new(),
-			active_workspace: None,
-		}
 	}
 
 	pub async fn run(mut self) -> anyhow::Result<()> {

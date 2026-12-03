@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use gtk4::{
-	self as gtk, Button, EventControllerScroll, EventControllerScrollFlags, Label, Orientation,
+	Button, EventControllerScroll, EventControllerScrollFlags,
 	glib::{self, Propagation, clone},
-	prelude::{BoxExt, ButtonExt, WidgetExt},
+	prelude::{ButtonExt, WidgetExt},
 };
 use wireplumber::{
 	core::ObjectFeatures,
@@ -18,26 +18,11 @@ use wireplumber::{
 	spa::{SpaPod, libspa::utils::Id},
 };
 
-use crate::HasTooltip;
+use crate::{HasTooltip, MainWindow};
 
-pub fn new() -> gtk::Box {
-	let input_label = Label::new(None);
-	let output_label = Label::new(None);
-
-	let input = Button::new();
-	input.set_icon_name("input");
-	input.add_css_class("left");
-	input.set_child(Some(&input_label));
-
-	let output = Button::new();
-	output.set_icon_name("output");
-	output.set_child(Some(&output_label));
-
-	let container = gtk::Box::new(Orientation::Horizontal, 0);
-	container.set_widget_name("audio");
-	container.add_css_class("module");
-	container.append(&input);
-	container.append(&output);
+pub fn init(main: &MainWindow) {
+	let input = main.audio_input.clone();
+	let output = main.audio_output.clone();
 
 	glib::spawn_future_local(async move {
 		wireplumber::Core::init();
@@ -92,9 +77,9 @@ pub fn new() -> gtk::Box {
 				#[strong]
 				mixer_api,
 				#[strong]
-				input_label,
+				input,
 				#[strong]
-				output_label,
+				output,
 				move |_| {
 					glib::spawn_future_local(clone!(
 						#[strong]
@@ -104,18 +89,11 @@ pub fn new() -> gtk::Box {
 						#[strong]
 						mixer_api,
 						#[strong]
-						input_label,
+						input,
 						#[strong]
-						output_label,
+						output,
 						async move {
-							refresh(
-								&def_nodes_api,
-								&mixer_api,
-								&manager,
-								&input_label,
-								&output_label,
-							)
-							.await;
+							refresh(&def_nodes_api, &mixer_api, &manager, &input, &output).await;
 						}
 					));
 					None
@@ -133,9 +111,9 @@ pub fn new() -> gtk::Box {
 				#[strong]
 				mixer_api,
 				#[strong]
-				input_label,
+				input,
 				#[strong]
-				output_label,
+				output,
 				move |_| {
 					glib::spawn_future_local(clone!(
 						#[strong]
@@ -145,18 +123,11 @@ pub fn new() -> gtk::Box {
 						#[strong]
 						mixer_api,
 						#[strong]
-						input_label,
+						input,
 						#[strong]
-						output_label,
+						output,
 						async move {
-							refresh(
-								&def_nodes_api,
-								&mixer_api,
-								&manager,
-								&input_label,
-								&output_label,
-							)
-							.await;
+							refresh(&def_nodes_api, &mixer_api, &manager, &input, &output).await;
 						}
 					));
 					None
@@ -176,14 +147,7 @@ pub fn new() -> gtk::Box {
 		core.install_object_manager(&manager);
 		manager.installed_future().await.unwrap();
 
-		refresh(
-			&def_nodes_api,
-			&mixer_api,
-			&manager,
-			&input_label,
-			&output_label,
-		)
-		.await;
+		refresh(&def_nodes_api, &mixer_api, &manager, &input, &output).await;
 
 		input.connect_clicked(clone!(
 			#[strong]
@@ -248,21 +212,19 @@ pub fn new() -> gtk::Box {
 		// leak core to allow signals to still work
 		std::mem::forget(core);
 	});
-
-	container
 }
 
 async fn refresh(
 	def_nodes_api: &Plugin,
 	mixer_api: &Plugin,
 	manager: &ObjectManager,
-	input_label: &Label,
-	output_label: &Label,
+	input_label: &Button,
+	output_label: &Button,
 ) {
 	if let Some(input) = get_default_input(def_nodes_api, manager) {
 		let (volume, muted) = get_volume(mixer_api, &input);
 		if muted {
-			input_label.set_text("");
+			input_label.set_label("");
 			input_label.add_css_class("muted");
 		} else {
 			let device =
@@ -278,7 +240,7 @@ async fn refresh(
 			);
 			icons.push(' ');
 
-			input_label.set_text(&format!("{icons} {volume:.0}%"));
+			input_label.set_label(&format!("{icons} {volume:.0}%"));
 			input_label.remove_css_class("muted");
 		}
 		input_label.set_better_tooltip(
@@ -288,7 +250,7 @@ async fn refresh(
 				.map(ToOwned::to_owned),
 		);
 	} else {
-		input_label.set_text("?");
+		input_label.set_label("?");
 		input_label.add_css_class("muted");
 		input_label.set_better_tooltip(None);
 	}
@@ -296,7 +258,7 @@ async fn refresh(
 	if let Some(output) = get_default_output(def_nodes_api, manager) {
 		let (volume, muted) = get_volume(mixer_api, &output);
 		if muted {
-			output_label.set_text("󰖁");
+			output_label.set_label("󰖁");
 			output_label.add_css_class("muted");
 		} else {
 			let device =
@@ -335,7 +297,7 @@ async fn refresh(
 				bus_to_icon(device.get_pw_property("device.bus").as_deref()),
 			);
 
-			output_label.set_text(&format!("{volume:.0}% {icons}"));
+			output_label.set_label(&format!("{volume:.0}% {icons}"));
 			output_label.remove_css_class("muted");
 		}
 		output_label.set_better_tooltip(
@@ -345,7 +307,7 @@ async fn refresh(
 				.map(ToOwned::to_owned),
 		);
 	} else {
-		output_label.set_text("?");
+		output_label.set_label("?");
 		output_label.add_css_class("muted");
 		output_label.set_better_tooltip(None);
 	}

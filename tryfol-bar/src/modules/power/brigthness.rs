@@ -16,15 +16,15 @@ use log::{error, warn};
 use udev::{Enumerator, MonitorBuilder};
 use zbus::Connection;
 
-use crate::{Scrollable, backend::logind::SessionProxy};
+use crate::{MainWindow, Scrollable, backend::logind::SessionProxy};
 
 #[derive(Debug, Clone)]
 struct Device {
 	inner: udev::Device,
 }
 
-pub fn new() -> Label {
-	let label = Label::new(None);
+pub fn init(main: &MainWindow) {
+	let label = main.brightness.clone();
 
 	// use the first found device
 	let device = match Device::get_all().map(|devices| devices.into_iter().next()) {
@@ -32,12 +32,12 @@ pub fn new() -> Label {
 		Ok(None) => {
 			warn!("No backlight device found");
 			label.set_visible(false);
-			return label;
+			return;
 		}
 		Err(e) => {
 			error!("Cannot get backlight devices: {e}");
 			label.set_text("ERROR");
-			return label;
+			return;
 		}
 	};
 	update(&device, &label);
@@ -90,8 +90,6 @@ pub fn new() -> Label {
 		}
 	));
 	label.connect_destroy(move |_| task.abort());
-
-	label
 }
 
 fn update(device: &Device, label: &Label) {

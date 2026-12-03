@@ -1,7 +1,7 @@
 use std::{path::Path, time::Duration};
 
 use gtk::{
-	Label, Orientation, Revealer, RevealerTransitionType,
+	Label,
 	glib::{self, ControlFlow},
 	prelude::*,
 };
@@ -10,7 +10,7 @@ use lazy_static::lazy_static;
 use log::error;
 
 use crate::{
-	Hoverable,
+	Hoverable, MainWindow,
 	backend::battery::{self, Status},
 };
 
@@ -18,34 +18,20 @@ lazy_static! {
 	static ref BATTERY_PATH: &'static Path = &Path::new("/sys/class/power_supply/BAT0");
 }
 
-pub fn new() -> gtk::Box {
-	let percentage = Label::new(None);
-	let health = Label::builder().css_classes(["right"]).build();
-	let time_to = Label::builder().css_classes(["right"]).build();
-
-	let details = gtk::Box::new(Orientation::Horizontal, 0);
-	details.append(&time_to);
-	details.append(&health);
-	let revealer = Revealer::builder()
-		.transition_type(RevealerTransitionType::SlideLeft)
-		.transition_duration(500)
-		.child(&details)
-		.build();
-
-	let root = gtk::Box::new(Orientation::Horizontal, 0);
-	root.append(&percentage);
-	root.append(&revealer);
-	root.connect_hover_notify(move |_, hovered| {
+pub fn init(main: &MainWindow) {
+	let revealer = main.battery_revealer.clone();
+	main.battery.connect_hover_notify(move |_, hovered| {
 		revealer.set_reveal_child(hovered);
 	});
 
+	let percentage = main.battery_percentage.clone();
+	let time_to = main.battery_time_to.clone();
+	let health = main.battery_health.clone();
 	update(&percentage, &health, &time_to);
 	glib::timeout_add_local(Duration::from_secs(2), move || {
 		update(&percentage, &health, &time_to);
 		ControlFlow::Continue
 	});
-
-	root
 }
 
 fn update(percentage: &Label, health: &Label, time_to: &Label) {

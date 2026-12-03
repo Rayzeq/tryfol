@@ -47,13 +47,7 @@ struct ItemDisplay {
 	pub id: String,
 }
 
-pub fn new() -> gtk::Box {
-	let root = gtk::Box::builder()
-		.name("systray")
-		.css_classes(["module"])
-		.spacing(2)
-		.build();
-
+pub fn init(root: &gtk::Box) {
 	let mut tray = Host {
 		root: root.clone(),
 		items: HashMap::new(),
@@ -67,8 +61,6 @@ pub fn new() -> gtk::Box {
 	root.connect_destroy(move |_| {
 		task.abort();
 	});
-
-	root
 }
 
 impl status_notifier::Host for Host {

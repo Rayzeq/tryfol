@@ -8,9 +8,8 @@ use anyhow::{Context as _, bail};
 use async_recursion::async_recursion;
 use futures::FutureExt;
 use gtk::{
-	Button, Label, Revealer, RevealerTransitionType,
+	Button, Label,
 	glib::{self, clone},
-	pango::EllipsizeMode,
 	prelude::*,
 };
 use gtk4::{
@@ -25,18 +24,14 @@ use reqwest::Url;
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
-	Clickable, Hoverable,
+	Clickable, Hoverable, MainWindow,
 	backend::{
 		hyprland,
 		mpris::{LoopStatus, Mpris, PlaybackStatus, Player},
 	},
 };
 
-pub fn new() -> gtk::Box {
-	Module::new()
-}
-
-struct Module {
+pub struct Module {
 	/// Hashmap containing all players.
 	///
 	/// Players are identified by their Dbus reverse DNS name (which also contains an
@@ -78,39 +73,7 @@ struct TimeSlider {
 }
 
 impl Module {
-	#[allow(clippy::new_ret_no_self)]
-	pub fn new() -> gtk::Box {
-		let label = Label::builder()
-			.single_line_mode(true)
-			.ellipsize(EllipsizeMode::End)
-			.build();
-		let play_pause = Button::builder().child(&label).build();
-
-		let previous = Button::builder().css_classes(["left"]).label("󰒫").build();
-		let next = Button::builder().css_classes(["right"]).label("󰒬").build();
-		let left_revealer = Revealer::builder()
-			.transition_type(RevealerTransitionType::SlideLeft)
-			.transition_duration(500)
-			.child(&previous)
-			.build();
-		let right_revealer = Revealer::builder()
-			.transition_type(RevealerTransitionType::SlideRight)
-			.transition_duration(500)
-			.child(&next)
-			.build();
-
-		let root = gtk::Box::builder()
-			.name("mpris")
-			.css_classes(["module"])
-			.visible(false)
-			// explicitly set hexpand to false to prevent it from being inherited
-			// by the popover's content
-			.hexpand_set(true)
-			.build();
-		root.append(&left_revealer);
-		root.append(&play_pause);
-		root.append(&right_revealer);
-
+	pub fn init(main: &MainWindow) {
 		let all_players = gtk::Box::builder()
 			.orientation(Orientation::Vertical)
 			.spacing(5)
@@ -121,9 +84,11 @@ impl Module {
 			.has_arrow(false)
 			.child(&all_players)
 			.build();
-		popover.set_parent(&root);
+		popover.set_parent(&main.mpris);
 
-		root.connect_hover_notify(move |_, hovered| {
+		let left_revealer = main.mpris_left_revealer.clone();
+		let right_revealer = main.mpris_right_revealer.clone();
+		main.mpris.connect_hover_notify(move |_, hovered| {
 			left_revealer.set_reveal_child(hovered);
 			right_revealer.set_reveal_child(hovered);
 		});
@@ -131,14 +96,14 @@ impl Module {
 		let this = Rc::new(Self {
 			players: Mutex::new(HashMap::new()),
 			current_player: Mutex::new(None),
-			root,
-			label,
+			root: main.mpris.clone(),
+			label: main.mpris_label.clone(),
 			all_players,
 		});
 
 		// Note: because of the strong clones here, current_player won't be dropped unless
 		// the signal are disconnected (or the widget is dropped ?)
-		play_pause.connect_left_clicked(clone!(
+		main.mpris_play_pause.connect_left_clicked(clone!(
 			#[strong]
 			this,
 			move |_, _, _, _| {
@@ -155,7 +120,7 @@ impl Module {
 				));
 			}
 		));
-		previous.connect_left_clicked(clone!(
+		main.mpris_previous.connect_left_clicked(clone!(
 			#[strong]
 			this,
 			move |_, _, _, _| {
@@ -172,7 +137,7 @@ impl Module {
 				));
 			}
 		));
-		next.connect_left_clicked(clone!(
+		main.mpris_next.connect_left_clicked(clone!(
 			#[strong]
 			this,
 			move |_, _, _, _| {
@@ -193,7 +158,6 @@ impl Module {
 			popover.popup();
 		});
 
-		let retval = this.root.clone();
 		glib::spawn_future_local(clone!(
 			#[strong]
 			this,
@@ -203,8 +167,6 @@ impl Module {
 				}
 			}
 		));
-
-		retval
 	}
 
 	async fn listen(self: Rc<Self>) -> anyhow::Result<()> {

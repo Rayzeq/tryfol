@@ -2,30 +2,25 @@ use std::time::Duration;
 
 use chrono::{Local, Locale};
 use gtk::{
-	Button, Calendar, Label, Popover,
+	Calendar, Popover,
 	glib::{self, ControlFlow, DateTime},
 	prelude::*,
 };
 use gtk4 as gtk;
 use log::error;
 
-pub fn new() -> Button {
-	let label = Label::new(Some(&get_time()));
-	let button = Button::builder()
-		.name("clock")
-		.css_classes(["module"])
-		.child(&label)
-		.build();
+use crate::MainWindow;
 
+pub fn init(main: &MainWindow) {
 	let calendar = Calendar::builder().show_week_numbers(true).build();
 	let popover = Popover::builder()
 		.name("calendar")
 		.has_arrow(false)
 		.child(&calendar)
 		.build();
-	popover.set_parent(&button);
+	popover.set_parent(&main.clock);
 
-	button.connect_clicked(move |_| {
+	main.clock.connect_clicked(move |_| {
 		match DateTime::now_local() {
 			Ok(datetime) => calendar.set_date(&datetime),
 			Err(e) => error!("Cannot get current date: {e}"),
@@ -33,12 +28,12 @@ pub fn new() -> Button {
 		popover.popup();
 	});
 
+	main.clock_label.set_text(&get_time());
+	let label = main.clock_label.clone();
 	glib::timeout_add_local(Duration::from_secs(1), move || {
 		label.set_text(&get_time());
 		ControlFlow::Continue
 	});
-
-	button
 }
 
 fn get_time() -> String {

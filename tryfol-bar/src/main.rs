@@ -3,12 +3,10 @@
 
 use std::env;
 
-use gtk::{
-	Align, Application, ApplicationWindow, CssProvider, Orientation, gdk::Display, glib, prelude::*,
-};
+use gml_macros::build_ui;
+use gtk::{Application, CssProvider, gdk::Display, glib, prelude::*};
 use gtk4 as gtk;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
-use things::StopFuckingWithMyClockLayout;
 
 mod audio;
 mod backend;
@@ -21,68 +19,44 @@ mod things;
 pub use extensions::*;
 use modules::*;
 
-fn left_modules() -> gtk::Box {
-	let hyprland::Modules { workspaces, window } = hyprland::Modules::new();
-
-	let modules = gtk::Box::new(Orientation::Horizontal, 0);
-	modules.append(&workspaces);
-	modules.append(&mpris::new());
-	modules.append(&window);
-	modules.append(&systray::new());
-
-	modules
+build_ui! {
+	pub struct MainWindow from "main.gml" {
+		app: &Application,
+	}
 }
 
-fn right_modules() -> gtk::Box {
-	let psutil::Modules {
-		cpu,
-		memory,
-		temperatures,
-	} = psutil::Modules::new();
+fn left_modules(main: &MainWindow) {
+	hyprland::Modules::init(&main.workspaces, &main.window);
+	mpris::Module::init(main);
+	systray::init(&main.systray);
+}
 
-	let connectivity_module = gtk::Box::new(Orientation::Horizontal, 0);
-	connectivity_module.set_widget_name("connectivity");
-	connectivity_module.add_css_class("module");
-	connectivity_module.append(&bluetooth::new());
-	connectivity_module.append(&network::new());
-
-	let modules = gtk::Box::new(Orientation::Horizontal, 0);
-	modules.set_halign(Align::End);
-	modules.append(&connectivity_module);
-	modules.append(&temperatures);
-	modules.append(&memory);
-	modules.append(&cpu);
-	modules.append(&power::new());
-	modules.append(&audio::new());
-	modules.append(&powerbutton::new());
-
-	modules
+fn right_modules(main: &MainWindow) {
+	bluetooth::init(main);
+	network::init(main);
+	psutil::Modules::init(main);
+	power::init(main);
+	audio::init(main);
+	powerbutton::init(main);
 }
 
 fn create_window(app: &Application) {
-	let window = ApplicationWindow::builder()
-		.application(app)
-		.height_request(40)
-		.build();
+	let main = MainWindow::new(app);
+	let root = &main.root;
 
-	window.init_layer_shell();
-	window.set_layer(Layer::Top);
-	window.auto_exclusive_zone_enable();
+	root.init_layer_shell();
+	root.set_layer(Layer::Top);
+	root.auto_exclusive_zone_enable();
 
-	window.set_anchor(Edge::Left, true);
-	window.set_anchor(Edge::Right, true);
-	window.set_anchor(Edge::Top, true);
+	root.set_anchor(Edge::Left, true);
+	root.set_anchor(Edge::Right, true);
+	root.set_anchor(Edge::Top, true);
 
-	let main = gtk::Box::builder()
-		.name("main")
-		.layout_manager(&StopFuckingWithMyClockLayout::new())
-		.build();
-	main.append(&left_modules());
-	main.append(&clock::new());
-	main.append(&right_modules());
+	root.present();
 
-	window.set_child(Some(&main));
-	window.present();
+	left_modules(&main);
+	clock::init(&main);
+	right_modules(&main);
 }
 
 fn load_css(_: &Application) {

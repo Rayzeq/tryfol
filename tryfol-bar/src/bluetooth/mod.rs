@@ -7,7 +7,7 @@ use std::{
 
 use futures::StreamExt;
 use gtk::{
-	Button, EventControllerMotion, Label, Orientation, Revealer, RevealerTransitionType, gdk,
+	Button, EventControllerMotion, Label, gdk,
 	glib::{self, clone},
 	prelude::*,
 };
@@ -19,7 +19,7 @@ use zbus::{
 	fdo::{ObjectManagerProxy, PropertiesProxy},
 };
 
-use crate::HasTooltip;
+use crate::{HasTooltip, MainWindow};
 
 mod dbus;
 use dbus::DeviceProxy;
@@ -35,27 +35,8 @@ lazy_static! {
 const BLUEZ_SERVICE: &str = "org.bluez";
 static CONNECTED_COUNT: AtomicUsize = AtomicUsize::new(0);
 
-pub fn new() -> gtk::Box {
-	let label = Label::new(Some("󰂯"));
-	let button = Button::builder().child(&label).build();
-	let connected_devices = gtk::Box::new(Orientation::Horizontal, 10);
-	connected_devices.add_css_class("right");
-	connected_devices.set_visible(false);
-	let devices = gtk::Box::new(Orientation::Horizontal, 10);
-	devices.add_css_class("right");
-	let revealer = Revealer::builder()
-		.transition_type(RevealerTransitionType::SlideLeft)
-		.transition_duration(500)
-		.child(&devices)
-		.build();
-	let container = gtk::Box::new(Orientation::Horizontal, 0);
-	container.append(&button);
-	container.append(&connected_devices);
-	container.append(&revealer);
-	container.set_widget_name("bluetooth");
-	container.add_css_class("left");
-
-	button.connect_clicked(|_| {
+pub fn init(main: &MainWindow) {
+	main.bluetooth_button.connect_clicked(|_| {
 		let mut child = Command::new("blueman-manager")
 			.stdout(Stdio::null())
 			.stderr(Stdio::null())
@@ -64,6 +45,7 @@ pub fn new() -> gtk::Box {
 		glib::spawn_future_local(async move { child.wait().await });
 	});
 
+	let revealer = &main.bluetooth_revealer;
 	let event_controller = EventControllerMotion::new();
 	event_controller.connect_enter(clone!(
 		#[strong]
@@ -79,14 +61,16 @@ pub fn new() -> gtk::Box {
 			revealer.set_reveal_child(false);
 		}
 	));
-	container.add_controller(event_controller);
+	main.bluetooth.add_controller(event_controller);
 
-	glib::spawn_future_local(run_manager(label, connected_devices, devices));
-
-	container
+	glib::spawn_future_local(run_manager(
+		main.bluetooth_button.clone(),
+		main.bluetooth_connected_devices.clone(),
+		main.bluetooth_devices.clone(),
+	));
 }
 
-async fn run_manager(label: Label, connected_container: gtk::Box, container: gtk::Box) {
+async fn run_manager(label: Button, connected_container: gtk::Box, container: gtk::Box) {
 	let connection = Connection::system().await.unwrap();
 	let object_manager = ObjectManagerProxy::new(&connection, BLUEZ_SERVICE, "/")
 		.await
@@ -126,7 +110,7 @@ async fn run_manager(label: Label, connected_container: gtk::Box, container: gtk
 					if parent == connected_container {
 						let old_count = CONNECTED_COUNT.fetch_sub(1, Ordering::SeqCst);
 						if old_count == 1 {
-							label.set_text("󰂯");
+							label.set_label("󰂯");
 							label.remove_css_class("connected");
 							connected_container.set_visible(false);
 						}
@@ -145,7 +129,7 @@ async fn run_manager(label: Label, connected_container: gtk::Box, container: gtk
 					if parent == connected_container {
 						let old_count = CONNECTED_COUNT.fetch_sub(1, Ordering::SeqCst);
 						if old_count == 1 {
-							label.set_text("󰂯");
+							label.set_label("󰂯");
 							label.remove_css_class("connected");
 							connected_container.set_visible(false);
 						}
@@ -157,7 +141,7 @@ async fn run_manager(label: Label, connected_container: gtk::Box, container: gtk
 }
 
 async fn new_interface<'a, K, V>(
-	global_label: &Label,
+	global_label: &Button,
 	connected_devices: &gtk::Box,
 	devices: &gtk::Box,
 	connection: &Connection,
@@ -274,7 +258,7 @@ where
 }
 
 async fn update_device(
-	global_label: &Label,
+	global_label: &Button,
 	connected_devices: &gtk::Box,
 	devices: &gtk::Box,
 	device: &DeviceProxy<'_>,
@@ -298,7 +282,7 @@ async fn update_device(
 
 		let old_count = CONNECTED_COUNT.fetch_add(1, Ordering::SeqCst);
 		if old_count == 0 {
-			global_label.set_text("󰂱");
+			global_label.set_label("󰂱");
 			global_label.add_css_class("connected");
 			connected_devices.set_visible(true);
 		}
@@ -308,7 +292,7 @@ async fn update_device(
 
 		let old_count = CONNECTED_COUNT.fetch_sub(1, Ordering::SeqCst);
 		if old_count == 1 {
-			global_label.set_text("󰂯");
+			global_label.set_label("󰂯");
 			global_label.remove_css_class("connected");
 			connected_devices.set_visible(false);
 		}

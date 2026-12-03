@@ -11,6 +11,8 @@ categories = [ "os", "gui" ]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+gml-macros.workspace = true
+
 log.workspace = true
 anyhow.workspace = true
 tokio = { workspace = true, features = ["full"] }

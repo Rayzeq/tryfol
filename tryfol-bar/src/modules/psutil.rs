@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use gtk::{Label, Orientation, Revealer, RevealerTransitionType, glib, prelude::*};
+use gtk::{Label, glib, prelude::*};
 use gtk4 as gtk;
 use log::error;
 use psutil::{
@@ -9,24 +9,19 @@ use psutil::{
 	sensors::temperatures,
 };
 
-use crate::{FormatFixed, HasTooltip, Hoverable};
+use crate::{FormatFixed, HasTooltip, Hoverable, MainWindow};
 
 #[derive(Debug)]
-pub struct Modules {
-	pub cpu: gtk::Box,
-	pub memory: gtk::Box,
-	pub temperatures: gtk::Box,
-}
+pub struct Modules;
 
 struct CpuModule {
-	pub root: gtk::Box,
+	root: gtk::Box,
 	percent: Label,
 	frequency: Label,
 	collector: Option<CpuPercentCollector>,
 }
 
 struct MemoryModule {
-	pub root: gtk::Box,
 	percent: Label,
 	absolute: Label,
 	cache: Label,
@@ -34,30 +29,21 @@ struct MemoryModule {
 }
 
 struct TemperaturesModule {
-	pub root: gtk::Box,
 	cpu: Label,
 	disk: Label,
 }
 
 impl Modules {
-	pub fn new() -> Self {
-		let mut cpu = CpuModule::new();
-		let memory = MemoryModule::new();
-		let temperatures = TemperaturesModule::new();
-
-		let this = Self {
-			cpu: cpu.root.clone(),
-			memory: memory.root.clone(),
-			temperatures: temperatures.root.clone(),
-		};
+	pub fn init(main: &MainWindow) {
+		let mut cpu = CpuModule::new(main);
+		let memory = MemoryModule::new(main);
+		let temperatures = TemperaturesModule::new(main);
 
 		Self::update(&mut cpu, &memory, &temperatures);
 		glib::timeout_add_local(Duration::from_secs(1), move || {
 			Self::update(&mut cpu, &memory, &temperatures);
 			glib::ControlFlow::Continue
 		});
-
-		this
 	}
 
 	fn update(cpu: &mut CpuModule, mem: &MemoryModule, temps: &TemperaturesModule) {
@@ -74,23 +60,9 @@ impl Modules {
 }
 
 impl CpuModule {
-	pub fn new() -> Self {
-		let percent = Label::new(None);
-		let frequency = Label::new(None);
-		let revealer = Revealer::builder()
-			.transition_type(RevealerTransitionType::SlideLeft)
-			.transition_duration(500)
-			.child(&frequency)
-			.build();
-
-		let root = gtk::Box::builder()
-			.name("cpu")
-			.css_classes(["module"])
-			.build();
-		root.append(&percent);
-		root.append(&revealer);
-
-		root.connect_hover_notify(move |_, hovered| {
+	pub fn new(main: &MainWindow) -> Self {
+		let revealer = main.cpu_revealer.clone();
+		main.cpu.connect_hover_notify(move |_, hovered| {
 			revealer.set_reveal_child(hovered);
 		});
 
@@ -101,9 +73,9 @@ impl CpuModule {
 			.ok();
 
 		Self {
-			root,
-			percent,
-			frequency,
+			root: main.cpu.clone(),
+			percent: main.cpu_percent.clone(),
+			frequency: main.cpu_frequency.clone(),
 			collector,
 		}
 	}
@@ -146,48 +118,19 @@ impl CpuModule {
 }
 
 impl MemoryModule {
-	pub fn new() -> Self {
-		let percent = Label::new(None);
-		let absolute = Label::builder().css_classes(["left"]).build();
-		let cache = Label::new(None);
-		let swap = Label::builder().css_classes(["right"]).build();
-
-		let absolutes_values = gtk::Box::new(Orientation::Horizontal, 0);
-		absolutes_values.append(&absolute);
-		absolutes_values.append(&cache);
-		absolutes_values.append(&swap);
-
-		let left_revealer = Revealer::builder()
-			.transition_type(RevealerTransitionType::SlideRight)
-			.transition_duration(500)
-			.reveal_child(true)
-			.child(&percent)
-			.build();
-		let right_revealer = Revealer::builder()
-			.transition_type(RevealerTransitionType::SlideLeft)
-			.transition_duration(500)
-			.child(&absolutes_values)
-			.build();
-
-		let root = gtk::Box::builder()
-			.name("memory")
-			.css_classes(["module"])
-			.build();
-		root.append(&Label::new(Some(" ")));
-		root.append(&left_revealer);
-		root.append(&right_revealer);
-
-		root.connect_hover_notify(move |_, hovered| {
+	pub fn new(main: &MainWindow) -> Self {
+		let left_revealer = main.memory_left_revealer.clone();
+		let right_revealer = main.memory_right_revealer.clone();
+		main.memory.connect_hover_notify(move |_, hovered| {
 			left_revealer.set_reveal_child(!hovered);
 			right_revealer.set_reveal_child(hovered);
 		});
 
 		Self {
-			root,
-			percent,
-			absolute,
-			cache,
-			swap,
+			percent: main.memory_percent.clone(),
+			absolute: main.memory_absolute.clone(),
+			cache: main.memory_cache.clone(),
+			swap: main.memory_swap.clone(),
 		}
 	}
 
@@ -218,28 +161,16 @@ impl MemoryModule {
 }
 
 impl TemperaturesModule {
-	pub fn new() -> Self {
-		let cpu = Label::new(None);
-		let disk = Label::builder().css_classes(["right"]).build();
-		let hidden_temperatures = Revealer::builder()
-			.transition_type(RevealerTransitionType::SlideLeft)
-			.transition_duration(500)
-			.child(&disk)
-			.build();
-
-		let root = gtk::Box::builder()
-			.name("temperatures")
-			.css_classes(["module"])
-			.build();
-		root.append(&Label::builder().css_classes(["left"]).label("").build());
-		root.append(&cpu);
-		root.append(&hidden_temperatures);
-
-		root.connect_hover_notify(move |_, hovered| {
+	pub fn new(main: &MainWindow) -> Self {
+		let hidden_temperatures = main.temperatures_hidden.clone();
+		main.temperatures.connect_hover_notify(move |_, hovered| {
 			hidden_temperatures.set_reveal_child(hovered);
 		});
 
-		Self { root, cpu, disk }
+		Self {
+			cpu: main.temperatures_cpu.clone(),
+			disk: main.temperatures_disk.clone(),
+		}
 	}
 
 	pub fn update(&self) -> anyhow::Result<()> {
