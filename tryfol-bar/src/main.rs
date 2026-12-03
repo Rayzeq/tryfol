@@ -3,7 +3,7 @@
 
 use std::env;
 
-use gml_macros::build_ui;
+use gml_macros::import_gml;
 use gtk::{Application, CssProvider, gdk::Display, glib, prelude::*};
 use gtk4 as gtk;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
@@ -19,7 +19,7 @@ mod things;
 pub use extensions::*;
 use modules::*;
 
-build_ui! {
+import_gml! {
 	pub struct MainWindow from "main.gml" {
 		app: &Application,
 	}

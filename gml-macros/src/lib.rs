@@ -18,7 +18,7 @@ use syn::{
 };
 
 #[proc_macro]
-pub fn build_ui(input: TokenStream) -> TokenStream {
+pub fn import_gml(input: TokenStream) -> TokenStream {
 	let input = parse_macro_input!(input as Input);
 	let Some(base_path) = input.file.span().local_file() else {
 		let message = "Couldn't get current file location";
