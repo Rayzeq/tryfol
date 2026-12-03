@@ -23,4 +23,8 @@ pkgs.mkShell {
       set debug-file-directory ${pkgs.gtk4.debug}/lib/debug/
     " > .gdbinit
   '';
+
+  env = {
+    RUST_ANALYZER_USE_POSTCARD = 1;
+  };
 }
