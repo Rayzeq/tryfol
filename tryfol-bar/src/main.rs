@@ -25,20 +25,6 @@ import_gml! {
 	}
 }
 
-fn left_modules(main: &MainWindow) {
-	hyprland::Modules::init(&main.workspaces, &main.window);
-	mpris::Module::init(main);
-	systray::init(&main.systray);
-}
-
-fn right_modules(main: &MainWindow) {
-	bluetooth::init(main);
-	network::init(main);
-	psutil::Modules::init(main);
-	power::init(main);
-	audio::init(main);
-}
-
 fn create_window(app: &Application) {
 	let main = MainWindow::new(app);
 	let root = &main.root;
@@ -51,11 +37,17 @@ fn create_window(app: &Application) {
 	root.set_anchor(Edge::Right, true);
 	root.set_anchor(Edge::Top, true);
 
-	root.present();
-
-	left_modules(&main);
+	hyprland::Modules::init(&main.workspaces, &main.window);
+	mpris::Module::init(&main);
+	systray::init(&main.systray);
 	clock::init(&main);
-	right_modules(&main);
+	bluetooth::init(&main);
+	network::init(&main);
+	psutil::Modules::init(&main);
+	power::init(&main);
+	audio::init(&main);
+
+	root.present();
 }
 
 fn load_css(_: &Application) {
