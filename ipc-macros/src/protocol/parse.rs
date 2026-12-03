@@ -106,7 +106,7 @@ impl Protocol {
 			.emit();
 		}
 
-		if let Some(auto_token) = input.auto_token {
+		if let Some(auto_token) = input.modifiers.auto_token {
 			Diagnostic::spanned(
 				auto_token.span().unwrap(),
 				Level::Error,

@@ -1,5 +1,3 @@
-#![feature(never_type)]
-
 // allow usage of macros from ipc-macros in this crate
 extern crate self as ipc;
 

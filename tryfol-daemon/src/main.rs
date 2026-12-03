@@ -1,5 +1,3 @@
-#![feature(never_type)]
-
 use std::{collections::HashMap, io, time::Duration};
 
 use async_stream::stream;
@@ -13,10 +11,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use tracing::{Instrument, error, info_span};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-use tryfol_daemon::{
-	modules::{Module, test::TestMod},
-	tracing::LogStore,
-};
+use tryfol_daemon::{modules::Module, tracing::LogStore};
 use tryfol_ipc::daemon_control::{
 	self, LogsError, ModuleStatus, Server, StartError, StatusError, StopError,
 };
@@ -38,7 +33,6 @@ enum ModuleState {
 #[tokio::main]
 async fn main() -> () {
 	let app = App::new();
-	app.register(TestMod).await;
 
 	let Err(e) = app.run().await;
 	error!("{e}");
