@@ -1,7 +1,11 @@
+use std::collections::HashMap;
+
+use proc_macro2_diagnostics::{Diagnostic, Level};
 use syn::{
 	Expr, Ident, ItemUse, Path, Token, braced,
 	ext::IdentExt,
 	parse::{Parse, ParseStream},
+	spanned::Spanned,
 	token::Brace,
 };
 
@@ -17,10 +21,10 @@ pub struct Object {
 	pub id: Option<Ident>,
 	pub classes: Vec<Ident>,
 	pub brace: Brace,
-	pub properties: Vec<(Ident, Expr)>,
+	pub properties: HashMap<Ident, Expr>,
 	pub bindings: Vec<Binding>,
 	pub controllers: Vec<(Token![@], Self)>,
-	pub children_with_setter: Vec<(Token![@], Ident, Self)>,
+	pub children_with_setter: HashMap<(Token![@], Ident), Self>,
 	pub children: Vec<Self>,
 }
 
@@ -73,17 +77,30 @@ impl Parse for Object {
 		let inner;
 		let brace = braced!(inner in input);
 
-		let mut properties = Vec::new();
+		let mut properties: HashMap<Ident, Expr> = HashMap::new();
 		let mut bindings = Vec::new();
 		let mut controllers = Vec::new();
-		let mut children_with_setter = Vec::new();
+		let mut children_with_setter: HashMap<(Token![@], Ident), _> = HashMap::new();
 		let mut children = Vec::new();
 		while !inner.is_empty() {
 			if inner.peek(Ident::peek_any) && inner.peek2(Token![:]) {
 				let name = inner.call(Ident::parse_any)?;
 				inner.parse::<Token![:]>()?;
-				let value = inner.parse()?;
-				properties.push((name, value));
+				let value: Expr = inner.parse()?;
+
+				if let Some((old_name, old_value)) = properties.get_key_value(&name) {
+					Diagnostic::spanned(
+						&[name.span(), value.span()][..],
+						Level::Warning,
+						format!("property {name} specified multiple times"),
+					)
+					.span_note(
+						&[old_name.span(), old_value.span()][..],
+						"previous value here",
+					)
+					.emit_as_item_tokens();
+				}
+				properties.insert(name, value);
 			} else if inner.peek(Ident::peek_any) && inner.peek2(Token![<-]) {
 				let target_property = inner.call(Ident::parse_any)?;
 				inner.parse::<Token![<-]>()?;
@@ -117,7 +134,21 @@ impl Parse for Object {
 				if setter == "controller" {
 					controllers.push((at, object));
 				} else {
-					children_with_setter.push((at, setter, object));
+					if let Some(((old_at, old_setter), _)) =
+						children_with_setter.get_key_value(&(at, setter.clone()))
+					{
+						Diagnostic::spanned(
+							&[at.span(), setter.span()][..],
+							Level::Warning,
+							format!("multiple children set using @{setter}"),
+						)
+						.span_note(
+							&[old_at.span(), old_setter.span()][..],
+							"previous child here",
+						)
+						.emit_as_item_tokens();
+					}
+					children_with_setter.insert((at, setter), object);
 				}
 			} else {
 				children.push(inner.parse()?);

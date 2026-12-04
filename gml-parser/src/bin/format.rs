@@ -135,7 +135,7 @@ fn items(object: &Object) -> Vec<(Range<usize>, Item<'_>)> {
 			Item::Object("@controller ".to_owned(), controller),
 		));
 	}
-	for (at, setter, child) in &object.children_with_setter {
+	for ((at, setter), child) in &object.children_with_setter {
 		items.push((
 			range(at).start..end(child),
 			Item::Object(format!("@{setter} "), child),
