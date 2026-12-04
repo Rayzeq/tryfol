@@ -1,0 +1,139 @@
+use syn::{
+	Expr, Ident, ItemUse, Path, Token, braced,
+	ext::IdentExt,
+	parse::{Parse, ParseStream},
+	token::Brace,
+};
+
+#[derive(Debug)]
+pub struct File {
+	pub imports: Vec<ItemUse>,
+	pub tree: Object,
+}
+
+#[derive(Debug)]
+pub struct Object {
+	pub path: Path,
+	pub id: Option<Ident>,
+	pub classes: Vec<Ident>,
+	pub brace: Brace,
+	pub properties: Vec<(Ident, Expr)>,
+	pub bindings: Vec<Binding>,
+	pub controllers: Vec<(Token![@], Self)>,
+	pub children_with_setter: Vec<(Token![@], Ident, Self)>,
+	pub children: Vec<Self>,
+}
+
+#[derive(Debug)]
+pub struct Binding {
+	pub target_property: Ident,
+	pub invert: bool,
+	pub source_object: BindingSource,
+	pub source_property: Ident,
+}
+
+#[derive(Debug)]
+pub enum BindingSource {
+	ById(Ident),
+	ByType(Ident),
+	Parent,
+}
+
+impl Parse for File {
+	fn parse(input: ParseStream) -> syn::Result<Self> {
+		let mut imports = Vec::new();
+		while input.peek(Token![use]) {
+			imports.push(input.parse()?);
+		}
+
+		Ok(Self {
+			imports,
+			tree: input.parse()?,
+		})
+	}
+}
+
+impl Parse for Object {
+	fn parse(input: ParseStream) -> syn::Result<Self> {
+		let path = input.parse()?;
+
+		let id = if input.peek(Token![#]) {
+			input.parse::<Token![#]>()?;
+			Some(input.call(Ident::parse_any)?)
+		} else {
+			None
+		};
+
+		let mut classes = Vec::new();
+		while input.peek(Token![.]) {
+			input.parse::<Token![.]>()?;
+			classes.push(input.call(Ident::parse_any)?);
+		}
+
+		let inner;
+		let brace = braced!(inner in input);
+
+		let mut properties = Vec::new();
+		let mut bindings = Vec::new();
+		let mut controllers = Vec::new();
+		let mut children_with_setter = Vec::new();
+		let mut children = Vec::new();
+		while !inner.is_empty() {
+			if inner.peek(Ident::peek_any) && inner.peek2(Token![:]) {
+				let name = inner.call(Ident::parse_any)?;
+				inner.parse::<Token![:]>()?;
+				let value = inner.parse()?;
+				properties.push((name, value));
+			} else if inner.peek(Ident::peek_any) && inner.peek2(Token![<-]) {
+				let target_property = inner.call(Ident::parse_any)?;
+				inner.parse::<Token![<-]>()?;
+				let invert = inner.parse::<Option<Token![!]>>()?.is_some();
+
+				let source_object = if inner.peek(Token![@]) {
+					inner.parse::<Token![@]>()?;
+					let source_type = inner.call(Ident::parse_any)?;
+					if source_type == "parent" {
+						BindingSource::Parent
+					} else {
+						BindingSource::ByType(source_type)
+					}
+				} else {
+					let source_id = inner.call(Ident::parse_any)?;
+					BindingSource::ById(source_id)
+				};
+				inner.parse::<Token![.]>()?;
+				let source_property = inner.call(Ident::parse_any)?;
+				bindings.push(Binding {
+					target_property,
+					invert,
+					source_object,
+					source_property,
+				});
+			} else if inner.peek(Token![@]) {
+				let at = inner.parse()?;
+				let setter = inner.call(Ident::parse_any)?;
+				let object = inner.parse()?;
+
+				if setter == "controller" {
+					controllers.push((at, object));
+				} else {
+					children_with_setter.push((at, setter, object));
+				}
+			} else {
+				children.push(inner.parse()?);
+			}
+		}
+
+		Ok(Self {
+			path,
+			id,
+			classes,
+			brace,
+			properties,
+			bindings,
+			controllers,
+			children_with_setter,
+			children,
+		})
+	}
+}

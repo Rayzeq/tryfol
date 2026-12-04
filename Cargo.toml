@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["gml-macros", "ipc", "ipc-macros", "tryfol-bar", "tryfol-daemon", "tryfol-ipc", "tryfolctl"]
+members = ["gml-macros", "gml-parser", "ipc", "ipc-macros", "tryfol-bar", "tryfol-daemon", "tryfol-ipc", "tryfolctl"]
 
 [workspace.dependencies]
 ipc.path = "ipc"

@@ -1,0 +1,8 @@
+[package]
+name = "gml-parser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+syn = { workspace = true, features = ["extra-traits", "full"] }

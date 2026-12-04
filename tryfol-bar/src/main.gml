@@ -1,7 +1,6 @@
 use gtk::{
-	Align, ApplicationWindow, Button, Label, Revealer,
-	RevealerTransitionType, Box, pango::EllipsizeMode,
-	EventControllerMotion
+	Align, ApplicationWindow, Box, Button, EventControllerMotion, Label, Revealer,
+	RevealerTransitionType, pango::EllipsizeMode,
 };
 use things::StopFuckingWithMyClockLayout;
 
