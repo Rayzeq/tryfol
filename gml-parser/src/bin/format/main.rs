@@ -1,13 +1,11 @@
 use std::{
-	fmt::Write as _,
-	io::{self, Write},
-	iter::repeat_n,
-	ops::Range,
-	process::{Command, ExitCode, Stdio},
+	collections::HashMap, fmt::Write as _, io, iter::repeat_n, ops::Range, process::ExitCode,
 };
 
 use gml_parser::{self, Binding, BindingSource, File, Object};
 use syn::{Expr, Ident, spanned::Spanned};
+
+mod rustfmt;
 
 enum Item<'a> {
 	Property(&'a Ident, &'a Expr),
@@ -17,6 +15,7 @@ enum Item<'a> {
 
 struct Printer<'a> {
 	source: &'a str,
+	fragments: HashMap<usize, String>,
 	position: usize,
 	indent: usize,
 	output: String,
@@ -50,6 +49,7 @@ fn main() -> ExitCode {
 	};
 	let mut printer = Printer {
 		source: &stdin,
+		fragments: rustfmt::format_fragments(&stdin, &file),
 		position: 0,
 		indent: 0,
 		output: String::new(),
@@ -63,56 +63,6 @@ fn main() -> ExitCode {
 
 fn range(x: &impl Spanned) -> Range<usize> {
 	x.span().byte_range()
-}
-
-fn rustfmt(code: &str) -> String {
-	let mut child = match Command::new("rustfmt")
-		.args(["--edition", "2024", "--config", "hard_tabs=true"])
-		.stdin(Stdio::piped())
-		.stdout(Stdio::piped())
-		.spawn()
-	{
-		Ok(x) => x,
-		Err(e) => {
-			eprintln!("Couldn't run rustfmt: {e:?}");
-			return code.to_owned();
-		}
-	};
-	if let Err(e) = child
-		.stdin
-		.take()
-		.expect("stdin should be set")
-		.write_all(code.as_bytes())
-	{
-		eprintln!("Couldn't write code to rustfmt: {e:?}");
-		return code.to_owned();
-	}
-	let output = match child.wait_with_output() {
-		Ok(x) => x,
-		Err(e) => {
-			eprintln!("Couldn't get result from rustfmt: {e:?}");
-			return code.to_owned();
-		}
-	};
-	if !output.status.success() {
-		eprintln!("rustfmt failed ({})", output.status);
-		return code.to_owned();
-	}
-
-	match String::from_utf8(output.stdout) {
-		Ok(x) => x,
-		Err(e) => {
-			eprintln!("rustfmt returned non utf8 data: {e:?}");
-			code.to_owned()
-		}
-	}
-}
-
-fn rustfmt_expr(expr: &str) -> String {
-	rustfmt(&format!("static x: _ = {expr};\n"))
-		.trim_prefix("static x: _ = ")
-		.trim_suffix(";\n")
-		.to_owned()
 }
 
 fn items(object: &Object) -> Vec<(Range<usize>, Item<'_>)> {
@@ -195,9 +145,7 @@ impl Printer<'_> {
 		for import in &file.imports {
 			let range = range(import);
 			self.trivia(range.start);
-			for line in rustfmt(&self.source[range.clone()]).lines() {
-				self.line(line);
-			}
+			self.fragment("", range.clone());
 			self.position = range.end;
 		}
 
@@ -246,12 +194,7 @@ impl Printer<'_> {
 		self.trivia(r.start);
 
 		match item {
-			Item::Property(name, value) => {
-				self.line(&format!(
-					"{name}: {}",
-					rustfmt_expr(&self.source[range(value)])
-				));
-			}
+			Item::Property(name, value) => self.fragment(&format!("{name}: "), range(value)),
 			Item::Binding(Binding {
 				target_property,
 				invert,
@@ -273,5 +216,19 @@ impl Printer<'_> {
 			Item::Object(prefix, object) => self.object(&prefix, object),
 		}
 		self.position = r.end;
+	}
+
+	fn fragment(&mut self, prefix: &str, range: Range<usize>) {
+		match self.fragments.get(&range.start) {
+			Some(code) => {
+				let code = format!("{prefix}{code}");
+				for line in code.lines() {
+					self.line(line);
+				}
+			}
+			// expressions containing multiline strings aren't formatted because it would
+			// change the string's content (because of indentation)
+			None => self.line(&format!("{prefix}{}", &self.source[range])),
+		}
 	}
 }
