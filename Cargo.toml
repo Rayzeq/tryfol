@@ -3,10 +3,11 @@ resolver = "3"
 members = ["gml-macros", "gml-parser", "ipc", "ipc-macros", "tryfol-bar", "tryfol-daemon", "tryfol-ipc", "tryfolctl"]
 
 [workspace.dependencies]
+gml-macros.path = "gml-macros"
+gml-parser.path = "gml-parser"
 ipc.path = "ipc"
 ipc-macros.path = "ipc-macros"
 tryfol-ipc.path = "tryfol-ipc"
-gml-macros.path = "gml-macros"
 
 anyhow = "1.0.101"
 async-stream = "0.3.6"
