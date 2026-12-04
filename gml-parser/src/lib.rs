@@ -39,7 +39,7 @@ pub struct Binding {
 #[derive(Debug)]
 pub enum BindingSource {
 	ById(Ident),
-	ByType(Ident),
+	ByType(Path),
 	Parent,
 }
 
@@ -108,8 +108,10 @@ impl Parse for Object {
 
 				let source_object = if inner.peek(Token![@]) {
 					inner.parse::<Token![@]>()?;
-					let source_type = inner.call(Ident::parse_any)?;
-					if source_type == "parent" {
+					let source_type: Path = inner.parse()?;
+					if let Some(source_type) = source_type.get_ident()
+						&& source_type == "parent"
+					{
 						BindingSource::Parent
 					} else {
 						BindingSource::ByType(source_type)

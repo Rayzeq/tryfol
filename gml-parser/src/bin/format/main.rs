@@ -207,7 +207,7 @@ impl Printer<'_> {
 				}
 				let _ = match source_object {
 					BindingSource::ById(ident) => write!(line, "{ident}"),
-					BindingSource::ByType(ident) => write!(line, "@{ident}"),
+					BindingSource::ByType(path) => write!(line, "@{}", &self.source[range(path)]),
 					BindingSource::Parent => write!(line, "@parent"),
 				};
 				let _ = write!(line, ".{source_property}");
