@@ -10,7 +10,7 @@ use lazy_static::lazy_static;
 use log::error;
 
 use crate::{
-	Hoverable, MainWindow,
+	MainWindow,
 	backend::battery::{self, Status},
 };
 
@@ -19,11 +19,6 @@ lazy_static! {
 }
 
 pub fn init(main: &MainWindow) {
-	let revealer = main.battery_revealer.clone();
-	main.battery.connect_hover_notify(move |_, hovered| {
-		revealer.set_reveal_child(hovered);
-	});
-
 	let percentage = main.battery_percentage.clone();
 	let time_to = main.battery_time_to.clone();
 	let health = main.battery_health.clone();

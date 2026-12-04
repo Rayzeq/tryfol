@@ -9,7 +9,7 @@ use psutil::{
 	sensors::temperatures,
 };
 
-use crate::{FormatFixed, HasTooltip, Hoverable, MainWindow};
+use crate::{FormatFixed, HasTooltip, MainWindow};
 
 #[derive(Debug)]
 pub struct Modules;
@@ -61,11 +61,6 @@ impl Modules {
 
 impl CpuModule {
 	pub fn new(main: &MainWindow) -> Self {
-		let revealer = main.cpu_revealer.clone();
-		main.cpu.connect_hover_notify(move |_, hovered| {
-			revealer.set_reveal_child(hovered);
-		});
-
 		let collector = CpuPercentCollector::new()
 			.map_err(|e| {
 				error!("Cannot create CPU percent collector: {e}");
@@ -119,13 +114,6 @@ impl CpuModule {
 
 impl MemoryModule {
 	pub fn new(main: &MainWindow) -> Self {
-		let left_revealer = main.memory_left_revealer.clone();
-		let right_revealer = main.memory_right_revealer.clone();
-		main.memory.connect_hover_notify(move |_, hovered| {
-			left_revealer.set_reveal_child(!hovered);
-			right_revealer.set_reveal_child(hovered);
-		});
-
 		Self {
 			percent: main.memory_percent.clone(),
 			absolute: main.memory_absolute.clone(),
@@ -162,11 +150,6 @@ impl MemoryModule {
 
 impl TemperaturesModule {
 	pub fn new(main: &MainWindow) -> Self {
-		let hidden_temperatures = main.temperatures_hidden.clone();
-		main.temperatures.connect_hover_notify(move |_, hovered| {
-			hidden_temperatures.set_reveal_child(hovered);
-		});
-
 		Self {
 			cpu: main.temperatures_cpu.clone(),
 			disk: main.temperatures_disk.clone(),

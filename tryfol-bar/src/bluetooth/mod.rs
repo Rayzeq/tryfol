@@ -7,7 +7,7 @@ use std::{
 
 use futures::StreamExt;
 use gtk::{
-	Button, EventControllerMotion, Label, gdk,
+	Button, Label, gdk,
 	glib::{self, clone},
 	prelude::*,
 };
@@ -44,24 +44,6 @@ pub fn init(main: &MainWindow) {
 			.unwrap();
 		glib::spawn_future_local(async move { child.wait().await });
 	});
-
-	let revealer = &main.bluetooth_revealer;
-	let event_controller = EventControllerMotion::new();
-	event_controller.connect_enter(clone!(
-		#[strong]
-		revealer,
-		move |_, _, _| {
-			revealer.set_reveal_child(true);
-		}
-	));
-	event_controller.connect_leave(clone!(
-		#[strong]
-		revealer,
-		move |_| {
-			revealer.set_reveal_child(false);
-		}
-	));
-	main.bluetooth.add_controller(event_controller);
 
 	glib::spawn_future_local(run_manager(
 		main.bluetooth_button.clone(),

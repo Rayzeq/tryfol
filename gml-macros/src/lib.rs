@@ -8,13 +8,14 @@ use std::{
 
 use proc_macro::{Diagnostic, Level, TokenStream};
 use proc_macro2::TokenStream as TokenStream2;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::{
-	Expr, Ident, ItemUse, LitStr, PatType, Path, Token, Visibility, braced,
+	Error, Expr, Ident, ItemUse, LitStr, PatType, Path, Token, Visibility, braced,
 	ext::IdentExt,
 	parse::{Parse, ParseStream},
 	parse_macro_input,
 	punctuated::Punctuated,
+	spanned::Spanned,
 };
 
 #[proc_macro]
@@ -67,7 +68,7 @@ pub fn import_gml(input: TokenStream) -> TokenStream {
 	let ids2 = named_list.keys();
 	let ids3 = named_list.keys();
 	let types = named_list.values();
-	let builder = file.tree.generate_builder();
+	let builder = file.tree.generate_builder(&[], &mut 0);
 	TokenStream::from(quote! {
 		#[doc(hidden)]
 		mod #mod_name {
@@ -153,7 +154,16 @@ struct Widget {
 	id: Option<Ident>,
 	classes: Vec<String>,
 	properties: HashMap<Ident, Expr>,
+	bindings: Vec<Binding>,
+	controllers: Vec<Widget>,
 	children: Vec<Child>,
+}
+
+struct Binding {
+	target: Ident,
+	invert: bool,
+	source: Path,
+	property: Ident,
 }
 
 enum Child {
@@ -175,22 +185,32 @@ impl Parse for Widget {
 		let mut classes = Vec::new();
 		while input.peek(Token![.]) {
 			input.parse::<Token![.]>()?;
-			classes.push(
-				input
-					.call(Ident::parse_any)?
-					.to_string()
-					.trim_prefix("r#")
-					.to_owned(),
-			);
+			classes.push(input.call(Ident::parse_any)?.unraw().to_string());
 		}
 
 		let inner;
 		braced!(inner in input);
 
 		let mut properties = HashMap::new();
+		let mut bindings = Vec::new();
+		let mut controllers = Vec::new();
 		let mut children = Vec::new();
 		while !inner.is_empty() {
-			if inner.peek(Ident) && inner.peek2(Token![:]) {
+			if inner.peek(Ident) && inner.peek2(Token![<-]) {
+				let target = inner.call(Ident::parse_any)?;
+				inner.parse::<Token![<-]>()?;
+				let invert = inner.parse::<Option<Token![!]>>()?.is_some();
+				inner.parse::<Token![@]>()?;
+				let source = inner.parse()?;
+				inner.parse::<Token![.]>()?;
+				let property = inner.call(Ident::parse_any)?;
+				bindings.push(Binding {
+					target,
+					invert,
+					source,
+					property,
+				});
+			} else if inner.peek(Ident) && inner.peek2(Token![:]) {
 				let name: Ident = inner.call(Ident::parse_any)?;
 				inner.parse::<Token![:]>()?;
 				let value: Expr = inner.parse()?;
@@ -199,13 +219,27 @@ impl Parse for Widget {
 				inner.parse::<Token![@]>()?;
 				let setter: Ident = inner.call(Ident::parse_any)?;
 				let child: Self = inner.parse()?;
-				children.push(Child::WithSetter {
-					setter,
-					widget: child,
-				});
+				if setter == "controller" {
+					if child.id.is_some()
+						|| !child.classes.is_empty()
+						|| !child.bindings.is_empty()
+						|| !child.controllers.is_empty()
+						|| !child.children.is_empty()
+					{
+						return Err(Error::new_spanned(
+							&child.name,
+							"controllers only accept plain properties",
+						));
+					}
+					controllers.push(child);
+				} else {
+					children.push(Child::WithSetter {
+						setter,
+						widget: child,
+					});
+				}
 			} else {
-				let child: Self = inner.parse()?;
-				children.push(Child::Default(child));
+				children.push(Child::Default(inner.parse()?));
 			}
 		}
 
@@ -214,44 +248,78 @@ impl Parse for Widget {
 			id,
 			classes,
 			properties,
+			bindings,
+			controllers,
 			children,
 		})
 	}
 }
 
 impl Widget {
-	fn generate_builder(&self) -> TokenStream2 {
+	fn generate_builder(
+		&self,
+		parent_scope: &[(Path, Ident)], // (type name, variable name)
+		counter: &mut usize,
+	) -> TokenStream2 {
 		let name = &self.name;
 		let property_names = self.properties.keys();
 		let property_values = self.properties.values();
 
-		let named_children: Vec<_> = self
-			.children
-			.iter()
-			.filter_map(|c| {
-				if let Child::WithSetter { setter, widget } = c {
-					Some((setter, widget))
-				} else {
-					None
-				}
-			})
-			.collect();
-		let named_children_setters = named_children.iter().map(|(setter, _)| setter);
-		let named_children_builders = named_children
-			.iter()
-			.map(|(_, child)| child.generate_builder());
+		let mut scope = parent_scope.to_vec();
+		let mut declarations = Vec::new();
+		let mut controllers = Vec::new();
+		for controller in &self.controllers {
+			let var = quote::format_ident!("__controller_{}", *counter);
+			*counter += 1;
+			let controller_builder = controller.generate_builder(parent_scope, counter);
+			declarations.push(quote! {
+				let #var = #controller_builder;
+			});
+			scope.push((controller.name.clone(), var.clone()));
+			controllers.push(var);
+		}
 
-		let children = self.children.iter().filter_map(|c| {
-			if let Child::Default(c) = c {
-				Some(c.generate_builder())
-			} else {
-				None
+		let mut bindings = Vec::new();
+		for binding in &self.bindings {
+			let wanted = &binding.source;
+			// searching backwards gives the closest one
+			let Some((_, source)) = scope.iter().rev().find(|(ty, _)| ty == wanted) else {
+				Diagnostic::spanned(
+					binding.source.span().unwrap(),
+					Level::Error,
+					format!(
+						"no {} on this widget or its ancestors",
+						wanted.to_token_stream()
+					),
+				)
+				.emit();
+				continue;
+			};
+			let from = binding.property.unraw().to_string().replace('_', "-");
+			let to = binding.target.unraw().to_string().replace('_', "-");
+			let invert = binding.invert.then(|| quote! { .invert_boolean() });
+			bindings.push(quote! {
+				#source.bind_property(#from, &this, #to).sync_create() #invert .build();
+			});
+		}
+
+		let mut named_children_setters = Vec::new();
+		let mut named_children_builders = Vec::new();
+		let mut children = Vec::new();
+		for child in &self.children {
+			match child {
+				Child::Default(widget) => {
+					children.push(widget.generate_builder(&scope, counter));
+				}
+				Child::WithSetter { setter, widget } => {
+					named_children_setters.push(setter);
+					named_children_builders.push(widget.generate_builder(&scope, counter));
+				}
 			}
-		});
+		}
 
 		let css_name = self.id.as_ref().map(|id| {
-			let id = id.to_string();
-			let id = id.trim_prefix("r#");
+			let id = id.unraw().to_string();
 			quote! { .name(#id) }
 		});
 		let classes = if self.classes.is_empty() {
@@ -262,6 +330,8 @@ impl Widget {
 		};
 		let save_value = self.id.as_ref().map(|id| quote! { #id = this.clone(); });
 		quote! {{
+			#(#declarations)*
+
 			let this = #name::builder()
 				#css_name
 				#classes
@@ -269,6 +339,8 @@ impl Widget {
 				#(.#named_children_setters(&#named_children_builders))*
 				.build();
 
+			#(this.add_controller(#controllers.clone());)*
+			#(#bindings)*
 			#(this.append(&#children);)*
 
 			#save_value

@@ -24,7 +24,7 @@ use reqwest::Url;
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
-	Clickable, Hoverable, MainWindow,
+	Clickable, MainWindow,
 	backend::{
 		hyprland,
 		mpris::{LoopStatus, Mpris, PlaybackStatus, Player},
@@ -85,13 +85,6 @@ impl Module {
 			.child(&all_players)
 			.build();
 		popover.set_parent(&main.mpris);
-
-		let left_revealer = main.mpris_left_revealer.clone();
-		let right_revealer = main.mpris_right_revealer.clone();
-		main.mpris.connect_hover_notify(move |_, hovered| {
-			left_revealer.set_reveal_child(hovered);
-			right_revealer.set_reveal_child(hovered);
-		});
 
 		let this = Rc::new(Self {
 			players: Mutex::new(HashMap::new()),

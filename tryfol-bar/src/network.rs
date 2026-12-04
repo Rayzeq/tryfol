@@ -7,9 +7,8 @@ use std::{
 
 use futures::TryStreamExt;
 use gtk::{
-	EventControllerMotion, Label,
+	Label,
 	glib::{self, clone},
-	prelude::*,
 };
 use gtk4 as gtk;
 use libc::RT_TABLE_MAIN;
@@ -61,26 +60,6 @@ impl Route {
 pub fn init(main: &MainWindow) {
 	let connected = Rc::new(Cell::new(false));
 	let connected2 = Rc::clone(&connected);
-
-	let revealer = main.network_revealer.clone();
-	let event_controller = EventControllerMotion::new();
-	event_controller.connect_enter(clone!(
-		#[strong]
-		revealer,
-		move |_, _, _| {
-			if connected.get() {
-				revealer.set_reveal_child(true);
-			}
-		}
-	));
-	event_controller.connect_leave(clone!(
-		#[strong]
-		revealer,
-		move |_| {
-			revealer.set_reveal_child(false);
-		}
-	));
-	main.network.add_controller(event_controller);
 
 	let (connection, route_handle, _) = rtnetlink::new_connection().unwrap();
 	tokio::spawn(connection);

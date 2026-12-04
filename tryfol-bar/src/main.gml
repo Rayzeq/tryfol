@@ -1,6 +1,7 @@
 use gtk::{
 	Align, ApplicationWindow, Button, Label, Revealer,
-	RevealerTransitionType, Box, pango::EllipsizeMode
+	RevealerTransitionType, Box, pango::EllipsizeMode,
+	EventControllerMotion
 };
 use things::StopFuckingWithMyClockLayout;
 
@@ -20,9 +21,12 @@ ApplicationWindow #root {
 				// by the popover's content
 				hexpand_set: true
 
-				Revealer #mpris_left_revealer {
+				@controller EventControllerMotion {}
+
+				Revealer {
 					transition_type: RevealerTransitionType::SlideLeft
 					transition_duration: 500
+					reveal_child <- @EventControllerMotion.contains_pointer
 
 					@child Button #mpris_previous .left {
 						label: "󰒫"
@@ -36,9 +40,10 @@ ApplicationWindow #root {
 					}
 				}
 
-				Revealer #mpris_right_revealer {
+				Revealer {
 					transition_type: RevealerTransitionType::SlideRight
 					transition_duration: 500
+					reveal_child <- @EventControllerMotion.contains_pointer
 
 					@child Button #mpris_next .right {
 						label: "󰒬"
@@ -66,6 +71,8 @@ ApplicationWindow #root {
 
 			Box #connectivity .module {
 				Box #bluetooth .left {
+					@controller EventControllerMotion {}
+
 					Button #bluetooth_button {
 						label: "󰂯"
 					}
@@ -75,9 +82,10 @@ ApplicationWindow #root {
 						spacing: 10
 					}
 
-					Revealer #bluetooth_revealer {
+					Revealer {
 						transition_type: RevealerTransitionType::SlideLeft
 						transition_duration: 500
+						reveal_child <- @EventControllerMotion.contains_pointer
 
 						@child Box #bluetooth_devices .right {
 							spacing: 10
@@ -86,9 +94,12 @@ ApplicationWindow #root {
 				}
 
 				Box #network {
-					Revealer #network_revealer {
+					@controller EventControllerMotion {}
+
+					Revealer {
 						transition_type: RevealerTransitionType::SlideRight
 						transition_duration: 500
+						reveal_child <- @EventControllerMotion.contains_pointer
 
 						@child Label #network_stats .left {}
 					}
@@ -98,36 +109,42 @@ ApplicationWindow #root {
 			}
 
 			Box #temperatures .module {
+				@controller EventControllerMotion {}
+
 				Label .left {
 					label: ""
 				}
 
 				Label #temperatures_cpu {}
 
-				Revealer #temperatures_hidden {
+				Revealer {
 					transition_type: RevealerTransitionType::SlideLeft
 					transition_duration: 500
+					reveal_child <- @EventControllerMotion.contains_pointer
 
 					@child Label #temperatures_disk .right {}
 				}
 			}
 
 			Box #memory .module {
+				@controller EventControllerMotion {}
+
 				Label {
 					label: " "
 				}
 
-				Revealer #memory_left_revealer {
+				Revealer {
 					transition_type: RevealerTransitionType::SlideRight
 					transition_duration: 500
-					reveal_child: true
+					reveal_child <- !@EventControllerMotion.contains_pointer
 
 					@child Label #memory_percent {}
 				}
 
-				Revealer #memory_right_revealer{
+				Revealer {
 					transition_type: RevealerTransitionType::SlideLeft
 					transition_duration: 500
+					reveal_child <- @EventControllerMotion.contains_pointer
 
 					@child Box {
 						Label #memory_absolute .left {}
@@ -138,11 +155,14 @@ ApplicationWindow #root {
 			}
 
 			Box #cpu .module {
+				@controller EventControllerMotion {}
+
 				Label #cpu_percent {}
 
-				Revealer #cpu_revealer {
+				Revealer {
 					transition_type: RevealerTransitionType::SlideLeft
 					transition_duration: 500
+					reveal_child <- @EventControllerMotion.contains_pointer
 
 					@child Label #cpu_frequency {}
 				}
@@ -150,11 +170,14 @@ ApplicationWindow #root {
 
 			Box #power .module {
 				Box #battery .left {
+					@controller EventControllerMotion {}
+
 					Label #battery_percentage {}
 
-					Revealer #battery_revealer {
+					Revealer {
 						transition_type: RevealerTransitionType::SlideLeft
 						transition_duration: 500
+						reveal_child <- @EventControllerMotion.contains_pointer
 
 						@child Box {
 							Label #battery_time_to .right {}
