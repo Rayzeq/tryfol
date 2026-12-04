@@ -61,7 +61,7 @@ enum CheckState {
 
 #[derive(Debug, Clone)]
 struct Menu {
-	parent: Option<Box<Menu>>,
+	parent: Option<Box<Self>>,
 	popover: Popover,
 	r#box: gtk::Box,
 	children: HashMap<i32, MenuItem>,
@@ -110,7 +110,7 @@ impl DBusMenu {
 		Ok(this)
 	}
 
-	pub async fn set_parent(&mut self, parent: Option<&impl IsA<Widget>>) {
+	pub async fn set_parent(&self, parent: Option<&impl IsA<Widget>>) {
 		*self.parent.lock().await = parent.map(|w| w.clone().upcast());
 		if let Some(popover) = self.popover.lock().await.as_ref() {
 			// gtk will segfault if a popover is re-parented without a call to unparent,
@@ -562,14 +562,14 @@ impl Menu {
 			let padding = popover.style_context().padding().top();
 			let border = popover.style_context().border().top();
 			// add a 1 pixel offset if the height is even, not sure this is the right fix
-			let even_offset = (height % 2 == 0) as i32;
+			let even_offset = i32::from(height % 2 == 0);
 
 			popover.set_offset(
 				0,
 				height / 2
 					- popover.parent().unwrap().height() / 2
-					- padding as i32
-					- border as i32
+					- i32::from(padding)
+					- i32::from(border)
 					- even_offset,
 			);
 		});

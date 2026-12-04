@@ -3,7 +3,7 @@
 use std::{
 	borrow::Cow,
 	collections::HashMap,
-	future::Future,
+	future::{self, Future},
 	hash::{BuildHasher, Hash},
 	io,
 };
@@ -41,11 +41,13 @@ pub struct InvalidDiscriminantError {
 impl Read for () {
 	type Error = !;
 
-	async fn read(_stream: &mut (impl AsyncRead + Unpin + Send)) -> Result<Self, Self::Error>
+	fn read(
+		_stream: &mut (impl AsyncRead + Unpin + Send),
+	) -> impl Future<Output = Result<Self, Self::Error>>
 	where
 		Self: Sized,
 	{
-		Ok(())
+		future::ready(Ok(()))
 	}
 }
 
@@ -255,11 +257,11 @@ where
 impl Write for () {
 	type Error = !;
 
-	async fn write(
+	fn write(
 		&self,
 		_stream: &mut (impl AsyncWrite + Unpin + Send),
-	) -> Result<(), Self::Error> {
-		Ok(())
+	) -> impl Future<Output = Result<(), Self::Error>> {
+		future::ready(Ok(()))
 	}
 }
 

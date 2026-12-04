@@ -42,7 +42,7 @@ pub async fn run_host(host: &mut impl Host) -> zbus::Result<Infallible> {
 			RequestNameReply::PrimaryOwner => break name,
 			RequestNameReply::Exists | RequestNameReply::AlreadyOwner => {}
 			RequestNameReply::InQueue => unreachable!(),
-		};
+		}
 		i += 1;
 	};
 

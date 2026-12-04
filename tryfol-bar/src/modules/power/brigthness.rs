@@ -50,14 +50,14 @@ pub fn init(main: &MainWindow) {
 				error!("Cannot update device: {e}");
 			}
 			let current_brightness = match device.brightness() {
-				Ok(x) => x as f64,
+				Ok(x) => f64::from(x),
 				Err(e) => {
 					error!("Cannot get device brightness: {e}");
 					return;
 				}
 			};
 			let max_brightness = match device.max_brightness() {
-				Ok(x) => x as f64,
+				Ok(x) => f64::from(x),
 				Err(e) => {
 					error!("Cannot get device max brightness: {e}");
 					return;
@@ -94,7 +94,7 @@ pub fn init(main: &MainWindow) {
 
 fn update(device: &Device, label: &Label) {
 	let current_brightness = match device.brightness() {
-		Ok(x) => x as f64,
+		Ok(x) => f64::from(x),
 		Err(e) => {
 			error!("Cannot get device brightness: {e}");
 			label.set_text("ERROR");
@@ -102,7 +102,7 @@ fn update(device: &Device, label: &Label) {
 		}
 	};
 	let max_brightness = match device.max_brightness() {
-		Ok(x) => x as f64,
+		Ok(x) => f64::from(x),
 		Err(e) => {
 			error!("Cannot get device max brightness: {e}");
 			label.set_text("ERROR");

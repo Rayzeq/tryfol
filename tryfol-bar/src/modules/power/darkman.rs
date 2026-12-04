@@ -18,7 +18,7 @@ pub fn init(main: &MainWindow) {
 				// Prevent zombie process
 				glib::spawn_future_local(async move { child.wait().await });
 			}
-			Err(e) => error!("Failed to run darkman: {}", e),
+			Err(e) => error!("Failed to run darkman: {e:?}"),
 		}
 	});
 }

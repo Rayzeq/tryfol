@@ -2,7 +2,10 @@ use std::{
 	collections::HashMap,
 	hash::Hash,
 	process::Stdio,
-	sync::atomic::{AtomicUsize, Ordering},
+	sync::{
+		LazyLock,
+		atomic::{AtomicUsize, Ordering},
+	},
 };
 
 use futures::StreamExt;
@@ -12,7 +15,6 @@ use gtk::{
 	prelude::*,
 };
 use gtk4 as gtk;
-use lazy_static::lazy_static;
 use tokio::process::Command;
 use zbus::{
 	Connection, ObjectPath,
@@ -24,13 +26,11 @@ use crate::{HasTooltip, MainWindow};
 mod dbus;
 use dbus::DeviceProxy;
 
-lazy_static! {
-	static ref ICONS: HashMap<&'static str, &'static str> = {
-		let mut map = HashMap::new();
-		map.insert("audio-headset", "󰋎");
-		map
-	};
-}
+static ICONS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
+	let mut map = HashMap::new();
+	map.insert("audio-headset", "󰋎");
+	map
+});
 
 const BLUEZ_SERVICE: &str = "org.bluez";
 static CONNECTED_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -116,7 +116,7 @@ async fn run_manager(label: Button, connected_container: gtk::Box, container: gt
 							connected_container.set_visible(false);
 						}
 					}
-				};
+				}
 			}
 		}
 	}

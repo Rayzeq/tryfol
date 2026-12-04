@@ -155,7 +155,7 @@ struct Widget {
 	classes: Vec<String>,
 	properties: HashMap<Ident, Expr>,
 	bindings: Vec<Binding>,
-	controllers: Vec<Widget>,
+	controllers: Vec<Self>,
 	children: Vec<Child>,
 }
 

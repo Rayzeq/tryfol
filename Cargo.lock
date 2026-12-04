@@ -3110,7 +3110,6 @@ dependencies = [
  "gtk4",
  "gtk4-layer-shell",
  "html-escape",
- "lazy_static",
  "libc",
  "log",
  "psutil",

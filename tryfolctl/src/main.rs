@@ -100,7 +100,7 @@ async fn main() {
 			Ok(Ok(ModuleStatus::Stopped)) => println!("Module is stopped"),
 			Ok(Ok(ModuleStatus::Running)) => println!("Module is running"),
 			Ok(Ok(ModuleStatus::Crashed)) => println!("Module crashed"),
-			Ok(Err(StatusError::NotFound)) => println!("No module named {module}",),
+			Ok(Err(StatusError::NotFound)) => println!("No module named {module}"),
 			Err(e) => println!("Could not communicate with daemon: {e}"),
 		},
 		Command::Logs {

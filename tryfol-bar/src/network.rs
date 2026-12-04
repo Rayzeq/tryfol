@@ -123,7 +123,7 @@ async fn update(
 		}) => {
 			connected = true;
 			let icon = signal_strength.as_ref().map_or("󱛇", |signal_strength| {
-				["󰤟", "󰤢", "󰤥", "󰤨"][(*signal_strength as f64 / 25.1) as usize]
+				["󰤟", "󰤢", "󰤥", "󰤨"][(f64::from(*signal_strength) / 25.1) as usize]
 			});
 			(icon, format!("Wifi: {ssid}\n{iname}: {}", address.unwrap()))
 		}
@@ -345,7 +345,7 @@ async fn default_route(
 		match info {
 			Nl80211BssInfo::SignalMbm(strength) => {
 				// convert mBm to dBm
-				let strength = strength as f64 / 100.;
+				let strength = f64::from(strength) / 100.;
 
 				// I stole the homeworks of Waybar
 

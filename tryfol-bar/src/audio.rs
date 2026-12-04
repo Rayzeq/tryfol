@@ -232,7 +232,7 @@ async fn refresh(
 
 			let mut icons = device
 				.get_pw_property("device.form-factor")
-				.map_or_else(|| "", |x| form_factor_to_icon(&x))
+				.map_or("", |x| form_factor_to_icon(&x))
 				.to_owned();
 			icons.insert_str(
 				0,
@@ -290,7 +290,7 @@ async fn refresh(
 				.await
 			};
 			let mut icons = form_factor
-				.map_or_else(|| "󰕾", |x| form_factor_to_icon(&x))
+				.map_or("󰕾", |x| form_factor_to_icon(&x))
 				.to_owned();
 			icons.insert_str(
 				0,

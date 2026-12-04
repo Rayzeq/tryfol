@@ -1,4 +1,4 @@
-use std::{cmp::Ordering, collections::HashMap, convert::Infallible, rc::Rc};
+use std::{cmp::Ordering, collections::HashMap, convert::Infallible, future, rc::Rc};
 
 use anyhow::Context;
 use futures::{StreamExt, lock::Mutex};
@@ -89,11 +89,12 @@ impl status_notifier::Host for Host {
 		}
 	}
 
-	async fn item_unregistered(&mut self, id: &str) {
+	fn item_unregistered(&mut self, id: &str) -> impl Future<Output = ()> {
 		if let Some(item) = self.items.remove(id) {
 			self.root.remove(&item.root);
 			item.task.abort();
 		}
+		future::ready(())
 	}
 }
 
@@ -372,10 +373,10 @@ impl Item {
 		match self.item.menu().await {
 			Ok(new_menu) => {
 				let mut menu = self.menu.lock().await;
-				if let Some(mut old_menu) = menu.take() {
+				if let Some(old_menu) = menu.take() {
 					old_menu.set_parent(None::<&Widget>).await;
 				}
-				if let Some(mut new_menu) = new_menu {
+				if let Some(new_menu) = new_menu {
 					new_menu.set_parent(Some(&self.root)).await;
 					let _ = menu.insert(new_menu);
 				}

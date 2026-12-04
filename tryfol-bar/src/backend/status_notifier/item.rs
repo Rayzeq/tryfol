@@ -331,8 +331,8 @@ impl Item {
 	fn icon_from_pixmap(mut pixmap: Pixmap) -> Pixbuf {
 		// We need to convert data from ARGB32 to RGBA32, since that's the only one that gdk-pixbuf
 		// understands.
-		for chunk in pixmap.data.chunks_exact_mut(4) {
-			let (a, r, g, b) = (chunk[0], chunk[1], chunk[2], chunk[3]);
+		for chunk in pixmap.data.as_chunks_mut::<4>().0 {
+			let (a, r, g, b) = (*chunk).into();
 			chunk[0] = r;
 			chunk[1] = g;
 			chunk[2] = b;

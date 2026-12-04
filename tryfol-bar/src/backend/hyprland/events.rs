@@ -185,9 +185,7 @@ pub async fn events() -> anyhow::Result<impl Stream<Item = anyhow::Result<Event>
 
 					data = end;
 				}
-				Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
-					continue;
-				}
+				Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {}
 				Err(e) => {
 					data.clear();
 					Err(e).context("Error while reading from Hyprland event socket")?;

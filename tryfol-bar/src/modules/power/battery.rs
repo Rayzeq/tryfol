@@ -1,4 +1,4 @@
-use std::{path::Path, time::Duration};
+use std::{path::Path, sync::LazyLock, time::Duration};
 
 use gtk::{
 	Label,
@@ -6,7 +6,6 @@ use gtk::{
 	prelude::*,
 };
 use gtk4 as gtk;
-use lazy_static::lazy_static;
 use log::error;
 
 use crate::{
@@ -14,9 +13,8 @@ use crate::{
 	backend::battery::{self, Status},
 };
 
-lazy_static! {
-	static ref BATTERY_PATH: &'static Path = &Path::new("/sys/class/power_supply/BAT0");
-}
+static BATTERY_PATH: LazyLock<&'static Path> =
+	LazyLock::new(|| Path::new("/sys/class/power_supply/BAT0"));
 
 pub fn init(main: &MainWindow) {
 	let percentage = main.battery_percentage.clone();
@@ -51,13 +49,13 @@ fn try_update(
 	let remaining_capacity = reader.energy_now()? / voltage;
 	let present_rate = present_rate / voltage;
 	let last_capacity = energy_full / voltage;
-	let health = (energy_full * 100) as f64 / reader.energy_full_design()? as f64;
+	let health = f64::from(energy_full * 100) / f64::from(reader.energy_full_design()?);
 
 	let (icon, class, seconds) = match reader.status()? {
 		#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 		Status::Discharging => {
 			let icon = ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-				[(capacity as f64 / 10.).round() as usize];
+				[(f64::from(capacity) / 10.).round() as usize];
 			let seconds = (3600 * remaining_capacity).checked_div(present_rate);
 			(icon, "discharging", seconds)
 		}

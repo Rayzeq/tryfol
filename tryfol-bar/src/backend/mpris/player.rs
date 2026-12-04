@@ -77,13 +77,12 @@ impl Player {
 	}
 
 	pub async fn title(&self) -> zbus::Result<Option<String>> {
-		Ok(self
-			.proxy
+		self.proxy
 			.metadata()
 			.await?
 			.remove("xesam:title")
 			.map(TryInto::try_into)
-			.transpose()?)
+			.transpose()
 	}
 
 	pub async fn album(&self) -> zbus::Result<Option<String>> {
@@ -162,13 +161,12 @@ impl Player {
 	}
 
 	pub async fn length(&self) -> zbus::Result<Option<Time>> {
-		Ok(self
-			.proxy
+		self.proxy
 			.metadata()
 			.await?
 			.remove("mpris:length")
 			.map(TryInto::try_into)
-			.transpose()?)
+			.transpose()
 	}
 
 	pub async fn rate(&self) -> zbus::Result<Option<f64>> {

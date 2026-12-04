@@ -153,7 +153,7 @@ impl Manager {
 	}
 }
 
-unsafe fn any_as_u8_slice<T: Sized>(p: &mut T) -> &mut [u8] {
+const unsafe fn any_as_u8_slice<T: Sized>(p: &mut T) -> &mut [u8] {
 	use core::{mem, ptr, slice};
 
 	unsafe { slice::from_raw_parts_mut(ptr::from_mut(p).cast::<u8>(), mem::size_of::<T>()) }

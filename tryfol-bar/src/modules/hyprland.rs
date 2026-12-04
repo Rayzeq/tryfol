@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::LazyLock};
 
 use futures::{StreamExt, pin_mut};
 use gtk::{
@@ -7,7 +7,6 @@ use gtk::{
 	prelude::*,
 };
 use gtk4 as gtk;
-use lazy_static::lazy_static;
 use log::error;
 use regex::Regex;
 
@@ -17,19 +16,25 @@ use crate::{
 };
 
 const AUTOKILL: &[&str] = &["Update - Sublime Text", "Update - Sublime Merge"];
-lazy_static! {
-	// we unwrap here because Regex::new will only panic if the pattern is invalid
-	static ref REWRITES: [(Regex, &'static str); 6] = [
+// we unwrap here because Regex::new will only panic if the pattern is invalid
+static REWRITES: LazyLock<[(Regex, &'static str); 6]> = LazyLock::new(|| {
+	[
 		// this will apply to youtube inside firefox
-		(Regex::new(r"(.*) - YouTube").unwrap(), "<span foreground=\"#ff0000\">󰗃</span>  $1"),
-		(Regex::new(r"(.*) — Mozilla Firefox Private Browsing").unwrap(), "<span foreground=\"#b13dff\">󰈹</span>  $1"),
+		(
+			Regex::new(r"(.*) - YouTube").unwrap(),
+			"<span foreground=\"#ff0000\">󰗃</span>  $1",
+		),
+		(
+			Regex::new(r"(.*) — Mozilla Firefox Private Browsing").unwrap(),
+			"<span foreground=\"#b13dff\">󰈹</span>  $1",
+		),
 		(Regex::new(r"(.*) — Mozilla Firefox").unwrap(), "󰈹  $1"),
 		// remove space between icons
 		(Regex::new(r"(>|󰈹)  (<)").unwrap(), "$1 $2"),
 		(Regex::new(r"(.*) - Sublime Text \(.*\)").unwrap(), "  $1"),
 		(Regex::new(r"(.*) - Discord").unwrap(), "󰙯  $1"),
-	];
-}
+	]
+});
 
 #[derive(Debug)]
 pub struct Modules {

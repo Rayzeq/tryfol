@@ -235,12 +235,12 @@ impl Module {
 
 	#[async_recursion(?Send)]
 	async fn handle_removed_player(&self, player: Player) -> anyhow::Result<()> {
-		if let Some((_, controller)) = self
+		let value = self
 			.players
 			.lock()
 			.await
-			.remove(&player.app_name().to_owned())
-		{
+			.remove(&player.app_name().to_owned());
+		if let Some((_, controller)) = value {
 			self.all_players.remove(&controller.root);
 		}
 
@@ -273,7 +273,7 @@ impl Module {
 			} else {
 				self.root.set_visible(false);
 				self.current_player.lock().await.take();
-			};
+			}
 		}
 
 		Ok(())
@@ -340,7 +340,7 @@ impl Module {
 		} else {
 			// the player already have been removed
 			return Ok(());
-		};
+		}
 
 		let mut current_player = self.current_player.lock().await;
 		if current_player
@@ -641,7 +641,7 @@ impl MprisController {
 			self.cover.set_visible(true);
 		} else {
 			self.cover.set_visible(false);
-		};
+		}
 
 		self.title
 			.set_text(self.player.title().await?.as_deref().unwrap_or("Unknown"));
