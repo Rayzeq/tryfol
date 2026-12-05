@@ -285,7 +285,6 @@ fn update_window(label: &Label, title: Option<&str>) {
 
 	label.set_visible(true);
 	label.set_markup(title);
-	// if i want to see the full title
 	label.set_better_tooltip_markup(Some(title.to_owned()));
 }
 

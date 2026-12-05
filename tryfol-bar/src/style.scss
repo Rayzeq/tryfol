@@ -230,11 +230,11 @@ popover,
 	}
 }
 
-box:first-child .module:first-child {
+#main > box:first-child > .module:first-child {
 	margin-left: 0px;
 }
 
-box:last-child .module:last-child {
+#main > box:nth-child(3) > .module:last-child {
 	margin-right: 0px;
 }
 
