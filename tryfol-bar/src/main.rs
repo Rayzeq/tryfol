@@ -1,11 +1,17 @@
 // gio's futures are not send, so ours can't be either
 #![allow(clippy::future_not_send)]
 
-use std::env;
+use std::{
+	cell::RefCell,
+	collections::HashMap,
+	env,
+	rc::Rc,
+	sync::atomic::{AtomicBool, Ordering},
+};
 
 use gml_macros::import_gml;
 use gtk::{Application, CssProvider, gdk::Display, glib, prelude::*};
-use gtk4 as gtk;
+use gtk4::{self as gtk, gdk::Monitor, glib::clone};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 
 mod audio;
@@ -25,29 +31,100 @@ import_gml! {
 	}
 }
 
-fn create_window(app: &Application) {
+struct State {
+	windows: HashMap<Monitor, MainWindow>,
+	modules: Vec<Box<dyn Module>>,
+}
+
+fn run_ui(app: &Application) {
+	let display = Display::default().expect("Could not connect to a display");
+	let monitors = display.monitors();
+
+	let spawn_bar = {
+		let app = app.clone();
+		move |state: &Rc<RefCell<State>>, monitor: &Monitor| {
+			let mut state_ref = state.borrow_mut();
+			if state_ref.windows.contains_key(monitor) {
+				return;
+			}
+			let main = create_window(&app, monitor, &state_ref.modules);
+			state_ref.windows.insert(monitor.clone(), main);
+
+			monitor.connect_invalidate(clone!(
+				#[strong]
+				state,
+				move |monitor| {
+					let mut state = state.borrow_mut();
+					let main = state.windows.remove(monitor).unwrap();
+					for module in &mut state.modules {
+						module.remove_monitor(&main);
+					}
+					main.root.close();
+				}
+			));
+		}
+	};
+
+	let state: Rc<RefCell<State>> = Rc::new(RefCell::new(State {
+		windows: HashMap::new(),
+		modules: vec![Box::new(hyprland::Module::new())],
+	}));
+	for monitor in monitors.iter::<Monitor>() {
+		let monitor = monitor.unwrap();
+		spawn_bar(&state, &monitor);
+	}
+
+	monitors.connect_items_changed(move |list, position, removed, added| {
+		if added == 0 {
+			return;
+		}
+
+		let end_index = if removed == added {
+			position + added
+		} else {
+			list.n_items()
+		};
+		for i in position..end_index {
+			if let Some(object) = list.item(i) {
+				spawn_bar(&state, &object.downcast().unwrap());
+			}
+		}
+	});
+}
+
+static IS_FIRST: AtomicBool = AtomicBool::new(true);
+
+fn create_window(app: &Application, monitor: &Monitor, modules: &[Box<dyn Module>]) -> MainWindow {
 	let main = MainWindow::new(app);
 	let root = &main.root;
 
 	root.init_layer_shell();
 	root.set_layer(Layer::Top);
+	root.set_monitor(Some(monitor));
 	root.auto_exclusive_zone_enable();
 
 	root.set_anchor(Edge::Left, true);
 	root.set_anchor(Edge::Right, true);
 	root.set_anchor(Edge::Top, true);
 
-	hyprland::Modules::init(&main.workspaces, &main.window);
-	mpris::Module::init(&main);
-	systray::init(&main.systray);
-	clock::init(&main);
-	bluetooth::init(&main);
-	network::init(&main);
-	psutil::Modules::init(&main);
-	power::init(&main);
-	audio::init(&main);
+	if IS_FIRST.load(Ordering::Relaxed) {
+		mpris::Module::init(&main);
+		systray::init(&main.systray);
+		clock::init(&main);
+		bluetooth::init(&main);
+		network::init(&main);
+		psutil::Modules::init(&main);
+		power::init(&main);
+		audio::init(&main);
+		IS_FIRST.store(false, Ordering::Relaxed);
+	}
+
+	for module in modules {
+		module.add_monitor(monitor, &main);
+	}
 
 	root.present();
+	main
 }
 
 fn load_css(_: &Application) {
@@ -77,7 +154,7 @@ fn main() -> glib::ExitCode {
 		.build();
 
 	app.connect_startup(load_css);
-	app.connect_activate(create_window);
+	app.connect_activate(run_ui);
 
 	let rt = tokio::runtime::Builder::new_multi_thread()
 		.thread_name("main-async-runtime")

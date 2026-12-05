@@ -9,11 +9,6 @@ pub trait FormatFixed {
 	fn format_fixed(self, min_width: usize) -> String;
 }
 
-pub trait Japanese {
-	fn as_japanese_direct(&self) -> Option<&'static str>;
-	fn to_japanese(&self) -> String;
-}
-
 macro_rules! impl_utils_for_signed {
 	($type:ty) => {
 		impl Utils for $type {
@@ -107,56 +102,5 @@ impl FormatFixed for f64 {
 		} else {
 			format!("{self:.0$}", min_width - (int_len + 1))
 		}
-	}
-}
-
-impl Japanese for i32 {
-	fn as_japanese_direct(&self) -> Option<&'static str> {
-		Some(match self {
-			0 => "〇",
-			1 => "一",
-			2 => "二",
-			3 => "三",
-			4 => "四",
-			5 => "五",
-			6 => "六",
-			7 => "七",
-			8 => "八",
-			9 => "九",
-			10 => "十",
-			100 => "百",
-			1_000 => "千",
-			10_000 => "万",
-			100_000_000 => "億",
-			_ => return None,
-		})
-	}
-
-	fn to_japanese(&self) -> String {
-		if let Some(x) = self.as_japanese_direct() {
-			return x.to_owned();
-		}
-
-		let base = self.first_digit();
-		let digit_count = self.digit_count();
-		let multiplier = 10i32.pow(digit_count - 1);
-		let remaining = self - base * multiplier;
-
-		format!(
-			"{}{}{}",
-			if base == 1 {
-				""
-			} else {
-				// base is in 0..=9, it must have a direct representation
-				base.as_japanese_direct().unwrap()
-			},
-			// TODO: this will panic for some numbers (e.g 100_000)
-			multiplier.as_japanese_direct().unwrap(),
-			if remaining == 0 {
-				String::new()
-			} else {
-				remaining.to_japanese()
-			}
-		)
 	}
 }

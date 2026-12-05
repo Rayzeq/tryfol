@@ -210,7 +210,7 @@ popover,
 
 .module {
 	margin: 1px 3px;
-	border-radius: 20px;
+	border-radius: 999999px;
 	padding: 0.25rem 0.75rem;
 
 	background-color: rgba(0, 0, 0, 0.8);
@@ -230,31 +230,32 @@ popover,
 	}
 }
 
-#workspaces {
-	font-size: 16px;
+box:first-child .module:first-child {
+	margin-left: 0px;
+}
 
-	button {
-		margin-bottom: 1px;
-		border-bottom: 1px solid transparent;
+box:last-child .module:last-child {
+	margin-right: 0px;
+}
+
+#workspaces {
+	padding: 0.25rem;
+
+	constellation {
+		border: 1px solid transparent;
+		border-radius: 50%;
+
+		background-color: transparent;
+		color: $color1;
+
+		transition: background-color 200ms ease-in-out;
+
+		&:hover {
+			background-color: rgba(70, 70, 70, 0.8);
+		}
 
 		&.active {
 			border-color: #ff4499;
-		}
-
-		label {
-			transition: background-color 0.4s;
-
-			margin-top: 1px;
-			border-radius: 20px;
-			padding-left: 1em;
-			padding-right: 1em;
-
-			color: $color1;
-		}
-
-		&:hover label {
-			transition: background-color 0.6s;
-			background-color: rgba(70, 70, 70, 0.8);
 		}
 	}
 }

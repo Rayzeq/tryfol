@@ -13,8 +13,9 @@ categories = [ "os", "gui" ]
 [dependencies]
 gml-macros.workspace = true
 
-log.workspace = true
 anyhow.workspace = true
+hyprland.workspace = true
+log.workspace = true
 tokio = { workspace = true, features = ["full"] }
 
 zbus = { workspace = true, features = ["proxy", "object-manager"] }

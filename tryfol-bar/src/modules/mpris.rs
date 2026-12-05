@@ -25,10 +25,7 @@ use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
 	Clickable, MainWindow,
-	backend::{
-		hyprland,
-		mpris::{LoopStatus, Mpris, PlaybackStatus, Player},
-	},
+	backend::mpris::{LoopStatus, Mpris, PlaybackStatus, Player},
 };
 
 pub struct Module {
@@ -570,27 +567,28 @@ impl MprisController {
 					#[strong]
 					player,
 					async move {
-						let pid = match player.pid().await {
-							Ok(x) => x,
-							Err(e) => {
-								error!("Cannot get mpris player pid: {e}");
-								return;
-							}
-						};
-						let windows = match hyprland::windows().await {
-							Ok(x) => x,
-							Err(e) => {
-								error!("Cannot get window list: {e}");
-								return;
-							}
-						};
-						let Some(window) = windows.into_iter().find(|x| x.pid as u32 == pid) else {
-							error!("Player window was not found");
-							return;
-						};
-						if let Err(e) = hyprland::change_workspace(window.workspace.id()).await {
-							error!("Cannot switch workspace: {e}");
-						}
+						// TODO: use Raise on the mpris dbus service
+						// let pid = match player.pid().await {
+						// 	Ok(x) => x,
+						// 	Err(e) => {
+						// 		error!("Cannot get mpris player pid: {e}");
+						// 		return;
+						// 	}
+						// };
+						// let windows = match hyprland::windows().await {
+						// 	Ok(x) => x,
+						// 	Err(e) => {
+						// 		error!("Cannot get window list: {e}");
+						// 		return;
+						// 	}
+						// };
+						// let Some(window) = windows.into_iter().find(|x| x.pid as u32 == pid) else {
+						// 	error!("Player window was not found");
+						// 	return;
+						// };
+						// if let Err(e) = hyprland::change_workspace(window.workspace.id()).await {
+						// 	error!("Cannot switch workspace: {e}");
+						// }
 					}
 				));
 			}
