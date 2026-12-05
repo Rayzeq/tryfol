@@ -1,43 +1,74 @@
-use std::time::Duration;
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use chrono::{Local, Locale};
-use gtk::{
-	Calendar, Popover,
-	glib::{self, ControlFlow, DateTime},
+use gtk4::{
+	Button, Calendar, Popover,
+	gdk::Monitor,
+	glib::{self, ControlFlow, DateTime, clone},
 	prelude::*,
 };
-use gtk4 as gtk;
+use jiff::ZonedDateTime;
 use log::error;
 
 use crate::MainWindow;
 
-pub fn init(main: &MainWindow) {
-	let calendar = Calendar::builder().show_week_numbers(true).build();
-	let popover = Popover::builder()
-		.name("calendar")
-		.has_arrow(false)
-		.child(&calendar)
-		.build();
-	popover.set_parent(&main.clock);
+pub struct Module {
+	buttons: Rc<RefCell<Vec<Button>>>,
+}
 
-	main.clock.connect_clicked(move |_| {
-		match DateTime::now_local() {
-			Ok(datetime) => calendar.set_date(&datetime),
-			Err(e) => error!("Cannot get current date: {e}"),
+impl Module {
+	pub fn new() -> Self {
+		let buttons: Rc<RefCell<Vec<Button>>> = Rc::default();
+
+		glib::timeout_add_local(
+			Duration::from_secs(1),
+			clone!(
+				#[strong]
+				buttons,
+				move || {
+					let time = get_time();
+					for button in &*buttons.borrow() {
+						button.set_label(&time);
+					}
+					ControlFlow::Continue
+				}
+			),
+		);
+
+		Self { buttons }
+	}
+}
+
+impl super::Module for Module {
+	fn add_monitor(&self, _: &Monitor, main: &MainWindow) {
+		let calendar = Calendar::builder().show_week_numbers(true).build();
+		let popover = Popover::builder()
+			.name("calendar")
+			.has_arrow(false)
+			.child(&calendar)
+			.build();
+		popover.set_parent(&main.clock);
+		main.clock.connect_clicked(move |_| {
+			match DateTime::now_local() {
+				Ok(datetime) => calendar.set_date(&datetime),
+				Err(e) => error!("Cannot get current date: {e}"),
+			}
+			popover.popup();
+		});
+
+		self.buttons.borrow_mut().push(main.clock.clone());
+	}
+
+	fn remove_monitor(&self, main: &MainWindow) {
+		let mut buttons = self.buttons.borrow_mut();
+		if let Some(index) = buttons.iter().position(|b| *b == main.clock) {
+			buttons.swap_remove(index);
 		}
-		popover.popup();
-	});
-
-	main.clock_label.set_text(&get_time());
-	let label = main.clock_label.clone();
-	glib::timeout_add_local(Duration::from_secs(1), move || {
-		label.set_text(&get_time());
-		ControlFlow::Continue
-	});
+	}
 }
 
 fn get_time() -> String {
-	Local::now()
-		.format_localized("%d %b %Y %T", Locale::fr_FR)
+	ZonedDateTime::now()
+		.strftime("%d %b %Y %T")
 		.to_string()
+		.to_lowercase()
 }

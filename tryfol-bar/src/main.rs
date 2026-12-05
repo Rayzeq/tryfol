@@ -67,7 +67,10 @@ fn run_ui(app: &Application) {
 
 	let state: Rc<RefCell<State>> = Rc::new(RefCell::new(State {
 		windows: HashMap::new(),
-		modules: vec![Box::new(hyprland::Module::new())],
+		modules: vec![
+			Box::new(hyprland::Module::new()),
+			Box::new(clock::Module::new()),
+		],
 	}));
 	for monitor in monitors.iter::<Monitor>() {
 		let monitor = monitor.unwrap();
@@ -110,7 +113,6 @@ fn create_window(app: &Application, monitor: &Monitor, modules: &[Box<dyn Module
 	if IS_FIRST.load(Ordering::Relaxed) {
 		mpris::Module::init(&main);
 		systray::init(&main.systray);
-		clock::init(&main);
 		bluetooth::init(&main);
 		network::init(&main);
 		psutil::Modules::init(&main);

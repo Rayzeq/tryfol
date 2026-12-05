@@ -61,9 +61,7 @@ ApplicationWindow #root {
 			}
 		}
 
-		Button #clock .module {
-			@child Label #clock_label {}
-		}
+		Button #clock .module {}
 
 		Box {
 			halign: Align::End
