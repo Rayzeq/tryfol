@@ -1,23 +1,21 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gtk4::{
-	Button, Calendar, Popover,
+	MenuButton,
 	gdk::Monitor,
-	glib::{self, ControlFlow, DateTime, clone},
-	prelude::*,
+	glib::{self, ControlFlow, clone},
 };
 use jiff::ZonedDateTime;
-use log::error;
 
 use crate::MainWindow;
 
 pub struct Module {
-	buttons: Rc<RefCell<Vec<Button>>>,
+	buttons: Rc<RefCell<Vec<MenuButton>>>,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let buttons: Rc<RefCell<Vec<Button>>> = Rc::default();
+		let buttons: Rc<RefCell<Vec<MenuButton>>> = Rc::default();
 
 		glib::timeout_add_local(
 			Duration::from_secs(1),
@@ -39,22 +37,8 @@ impl Module {
 }
 
 impl super::Module for Module {
-	fn add_monitor(&self, _: &Monitor, main: &MainWindow) {
-		let calendar = Calendar::builder().show_week_numbers(true).build();
-		let popover = Popover::builder()
-			.name("calendar")
-			.has_arrow(false)
-			.child(&calendar)
-			.build();
-		popover.set_parent(&main.clock);
-		main.clock.connect_clicked(move |_| {
-			match DateTime::now_local() {
-				Ok(datetime) => calendar.set_date(&datetime),
-				Err(e) => error!("Cannot get current date: {e}"),
-			}
-			popover.popup();
-		});
-
+	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
+		main.clock.set_label(&get_time());
 		self.buttons.borrow_mut().push(main.clock.clone());
 	}
 

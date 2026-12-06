@@ -1,6 +1,6 @@
 use gtk::{
-	Align, ApplicationWindow, Box, Button, EventControllerMotion, Label, Revealer,
-	RevealerTransitionType, pango::EllipsizeMode,
+	Align, ApplicationWindow, ArrowType, Box, Button, Calendar, EventControllerMotion, Label,
+	MenuButton, Popover, Revealer, RevealerTransitionType, pango::EllipsizeMode,
 };
 use things::StopFuckingWithMyClockLayout;
 
@@ -61,7 +61,17 @@ ApplicationWindow #root {
 			}
 		}
 
-		Button #clock .module {}
+		MenuButton #clock .module {
+			direction: ArrowType::None
+
+			@popover Popover #calendar {
+				has_arrow: false
+
+				@child Calendar {
+					show_week_numbers: true
+				}
+			}
+		}
 
 		Box {
 			halign: Align::End
