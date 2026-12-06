@@ -109,13 +109,15 @@ mod imp {
 		}
 
 		fn measure(&self, orientation: Orientation, for_size: i32) -> (i32, i32, i32, i32) {
-			const MIN_SIZE: i32 = 16;
 			const DEFAULT_SIZE: i32 = 24;
 			match orientation {
-				Orientation::Vertical => (MIN_SIZE, DEFAULT_SIZE, -1, -1),
+				Orientation::Vertical => (0, DEFAULT_SIZE, -1, -1),
 				Orientation::Horizontal => {
-					let size = if for_size > 0 { for_size } else { DEFAULT_SIZE };
-					(size, size, -1, -1)
+					if for_size >= 0 {
+						(for_size, for_size, -1, -1)
+					} else {
+						(0, DEFAULT_SIZE, -1, -1)
+					}
 				}
 				_ => (0, 0, -1, -1),
 			}
