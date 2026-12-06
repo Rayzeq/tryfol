@@ -2,6 +2,7 @@ use gtk4::gdk::Monitor;
 
 use crate::MainWindow;
 
+pub mod audio;
 pub mod clock;
 pub mod hyprland;
 pub mod mpris;

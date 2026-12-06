@@ -21,7 +21,6 @@ use gtk4::{
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use log::{debug, error, info, warn};
 
-mod audio;
 mod backend;
 mod bluetooth;
 mod extensions;
@@ -77,6 +76,7 @@ fn run_ui(app: &Application) {
 		modules: vec![
 			Box::new(hyprland::Module::new()),
 			Box::new(clock::Module::new()),
+			Box::new(audio::Module::new()),
 		],
 	}));
 	for monitor in monitors.iter::<Monitor>() {
@@ -124,7 +124,6 @@ fn create_window(app: &Application, monitor: &Monitor, modules: &[Box<dyn Module
 		network::init(&main);
 		psutil::Modules::init(&main);
 		power::init(&main);
-		audio::init(&main);
 		IS_FIRST.store(false, Ordering::Relaxed);
 	}
 

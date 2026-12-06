@@ -4,8 +4,7 @@ pkgs.mkShell {
     pkg-config
     gtk4
     gtk4-layer-shell
-    pipewire
-    wireplumber
+    libpulseaudio
     llvmPackages.llvm
     llvmPackages.clang
     llvmPackages.libclang

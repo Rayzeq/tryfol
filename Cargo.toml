@@ -16,6 +16,8 @@ futures = "0.3.31"
 humantime = "2.3.0"
 hyprland = { git = "https://github.com/mendess/hyprland-rs/", branch = "pmendes/fix-special-workspace" }
 jiff = "1.1.0"
+libpulse-binding = "2.30.1"
+libpulse-glib-binding = "2.29.0"
 log = "0.4.29"
 proc-macro2 = "1.0.103"
 quote = "1.0.41"

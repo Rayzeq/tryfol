@@ -16,6 +16,8 @@ gml-macros.workspace = true
 anyhow.workspace = true
 hyprland.workspace = true
 jiff.workspace = true
+libpulse-binding = { workspace = true, features = ["pa_v15"] }
+libpulse-glib-binding = { workspace = true, features = ["pa_v15"] }
 log.workspace = true
 tokio = { workspace = true, features = ["full"] }
 zbus = { workspace = true, features = ["proxy", "object-manager"] }
@@ -37,12 +39,6 @@ async-recursion = "1.1.1"
 serde_repr = "0.1.19"
 reqwest = "0.13.5"
 wl-nl80211 = "0.9.0"
-
-[dependencies.wireplumber]
-git = "https://github.com/arcnmx/wireplumber.rs.git"
-branch = "wp-0.5"
-
-features = ["v0_5", "futures", "libspa"]
 
 [dependencies.psutil]
 git = "https://github.com/Rayzeq/rust-psutil.git"
