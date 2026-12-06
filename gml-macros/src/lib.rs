@@ -4,7 +4,7 @@ use std::{collections::HashMap, fs::read_to_string, str::FromStr};
 
 use gml_parser::{BindingSource, File, Object};
 use proc_macro::{Diagnostic, Level, TokenStream};
-use proc_macro2::TokenStream as TokenStream2;
+use proc_macro2::{Group, TokenStream as TokenStream2, TokenTree};
 use quote::{ToTokens, format_ident, quote};
 use syn::{
 	Ident, LitStr, PatType, Path, Token, Visibility, braced,
@@ -239,6 +239,15 @@ impl<'a> Builder<'a> {
 			});
 		}
 
+		for signal_handler in &object.signal_handlers {
+			let method = format_ident!("connect_{}", signal_handler.signal.unraw());
+			let args = &signal_handler.args;
+			let body = replace_self(signal_handler.body.to_token_stream());
+			self.post_init.push(quote! {
+				#variable_name.#method(move |__self, #args| { #body; });
+			});
+		}
+
 		// make ourself in scope for children
 		self.type_scope.push((&object.path, variable_name.clone()));
 
@@ -262,4 +271,21 @@ impl<'a> Builder<'a> {
 
 		variable_name
 	}
+}
+
+fn replace_self(tokens: TokenStream2) -> TokenStream2 {
+	tokens
+		.into_iter()
+		.map(|token| match token {
+			TokenTree::Ident(ident) if ident == "self" => {
+				TokenTree::Ident(Ident::new("__self", ident.span()))
+			}
+			TokenTree::Group(group) => {
+				let mut new = Group::new(group.delimiter(), replace_self(group.stream()));
+				new.set_span(group.span());
+				TokenTree::Group(new)
+			}
+			other => other,
+		})
+		.collect()
 }

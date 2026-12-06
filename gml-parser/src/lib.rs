@@ -4,9 +4,11 @@ use proc_macro2_diagnostics::{Diagnostic, Level};
 use syn::{
 	Expr, Ident, ItemUse, Path, Token, braced,
 	ext::IdentExt,
+	parenthesized,
 	parse::{Parse, ParseStream},
+	punctuated::Punctuated,
 	spanned::Spanned,
-	token::Brace,
+	token::{self, Brace},
 };
 
 #[derive(Debug)]
@@ -23,6 +25,7 @@ pub struct Object {
 	pub brace: Brace,
 	pub properties: HashMap<Ident, Expr>,
 	pub bindings: Vec<Binding>,
+	pub signal_handlers: Vec<SignalHandler>,
 	pub controllers: Vec<(Token![@], Self)>,
 	pub children_with_setter: HashMap<(Token![@], Ident), Self>,
 	pub children: Vec<Self>,
@@ -41,6 +44,13 @@ pub enum BindingSource {
 	ById(Ident),
 	ByType(Path),
 	Parent,
+}
+
+#[derive(Debug)]
+pub struct SignalHandler {
+	pub signal: Ident,
+	pub args: Punctuated<Ident, Token![,]>,
+	pub body: Expr,
 }
 
 impl Parse for File {
@@ -79,6 +89,7 @@ impl Parse for Object {
 
 		let mut properties: HashMap<Ident, Expr> = HashMap::new();
 		let mut bindings = Vec::new();
+		let mut signal_handlers = Vec::new();
 		let mut controllers = Vec::new();
 		let mut children_with_setter: HashMap<(Token![@], Ident), _> = HashMap::new();
 		let mut children = Vec::new();
@@ -128,6 +139,24 @@ impl Parse for Object {
 					source_object,
 					source_property,
 				});
+			} else if inner.peek(Ident::peek_any)
+				&& (inner.peek2(Token![=>]) || inner.peek2(token::Paren))
+			{
+				let signal = inner.call(Ident::parse_any)?;
+				let args = if inner.peek(token::Paren) {
+					let args;
+					parenthesized!(args in inner);
+					args.parse_terminated(Ident::parse, Token![,])?
+				} else {
+					Punctuated::new()
+				};
+				inner.parse::<Token![=>]>()?;
+				let code = inner.parse()?;
+				signal_handlers.push(SignalHandler {
+					signal,
+					args,
+					body: code,
+				});
 			} else if inner.peek(Token![@]) {
 				let at = inner.parse()?;
 				let setter = inner.call(Ident::parse_any)?;
@@ -164,6 +193,7 @@ impl Parse for Object {
 			brace,
 			properties,
 			bindings,
+			signal_handlers,
 			controllers,
 			children_with_setter,
 			children,

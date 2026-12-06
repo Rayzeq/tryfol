@@ -2,7 +2,7 @@ use std::{
 	collections::HashMap, fmt::Write as _, io, iter::repeat_n, ops::Range, process::ExitCode,
 };
 
-use gml_parser::{self, Binding, BindingSource, File, Object};
+use gml_parser::{self, Binding, BindingSource, File, Object, SignalHandler};
 use syn::{Expr, Ident, spanned::Spanned};
 
 mod rustfmt;
@@ -10,6 +10,7 @@ mod rustfmt;
 enum Item<'a> {
 	Property(&'a Ident, &'a Expr),
 	Binding(&'a Binding),
+	SignalHandler(&'a SignalHandler),
 	Object(String, &'a Object),
 }
 
@@ -78,6 +79,10 @@ fn items(object: &Object) -> Vec<(Range<usize>, Item<'_>)> {
 	for binding in &object.bindings {
 		let range = range(&binding.target_property).start..range(&binding.source_property).end;
 		items.push((range, Item::Binding(binding)));
+	}
+	for signal_handler in &object.signal_handlers {
+		let range = range(&signal_handler.signal).start..range(&signal_handler.body).end;
+		items.push((range, Item::SignalHandler(signal_handler)));
 	}
 	for (at, controller) in &object.controllers {
 		items.push((
@@ -212,6 +217,19 @@ impl Printer<'_> {
 				};
 				let _ = write!(line, ".{source_property}");
 				self.line(&line);
+			}
+			Item::SignalHandler(SignalHandler {
+				signal,
+				args,
+				body: code,
+			}) => {
+				let mut prefix = signal.to_string();
+				if !args.is_empty() {
+					let args: Vec<_> = args.iter().map(ToString::to_string).collect();
+					let _ = write!(prefix, "({})", args.join(", "));
+				}
+				let _ = write!(prefix, " => ");
+				self.fragment(&prefix, range(code));
 			}
 			Item::Object(prefix, object) => self.object(&prefix, object),
 		}

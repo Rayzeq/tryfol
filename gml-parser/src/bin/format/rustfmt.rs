@@ -60,6 +60,7 @@ pub fn format_fragments(source: &str, file: &File) -> HashMap<usize, String> {
 
 fn collect_exprs<'a>(object: &'a Object, exprs: &mut Vec<&'a Expr>) {
 	exprs.extend(object.properties.values());
+	exprs.extend(object.signal_handlers.iter().map(|s| &s.body));
 	for (_, controller) in &object.controllers {
 		collect_exprs(controller, exprs);
 	}
