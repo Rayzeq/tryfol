@@ -1,6 +1,6 @@
 use gtk4::{
 	Align, ApplicationWindow, ArrowType, Box, Button, Calendar, EventControllerMotion, Label,
-	MenuButton, Popover, Revealer, RevealerTransitionType, pango::EllipsizeMode,
+	MenuButton, Popover, Revealer, RevealerTransitionType, glib::DateTime, pango::EllipsizeMode,
 };
 use things::StopFuckingWithMyClockLayout;
 
@@ -69,6 +69,9 @@ ApplicationWindow #root {
 
 				@child Calendar {
 					show_week_numbers: true
+					map => {
+						let _ = DateTime::now_local().map(|date| self.set_date(&date));
+					}
 				}
 			}
 		}
