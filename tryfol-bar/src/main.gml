@@ -1,4 +1,4 @@
-use gtk::{
+use gtk4::{
 	Align, ApplicationWindow, ArrowType, Box, Button, Calendar, EventControllerMotion, Label,
 	MenuButton, Popover, Revealer, RevealerTransitionType, pango::EllipsizeMode,
 };

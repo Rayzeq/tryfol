@@ -2,6 +2,7 @@
 #![allow(clippy::future_not_send)]
 
 use std::{
+	backtrace::Backtrace,
 	cell::RefCell,
 	collections::HashMap,
 	env,
@@ -10,9 +11,15 @@ use std::{
 };
 
 use gml_macros::import_gml;
-use gtk::{Application, CssProvider, gdk::Display, glib, prelude::*};
-use gtk4::{self as gtk, gdk::Monitor, glib::clone};
+use gtk4::{
+	Application, CssProvider,
+	gdk::{Display, Monitor},
+	glib,
+	glib::{LogLevel, clone},
+	prelude::*,
+};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use log::{debug, error, info, warn};
 
 mod audio;
 mod backend;
@@ -138,11 +145,34 @@ fn load_css(_: &Application) {
 
 	let provider = CssProvider::new();
 	provider.load_from_string(&css);
-	gtk::style_context_add_provider_for_display(
+	gtk4::style_context_add_provider_for_display(
 		&Display::default().expect("could not connect to a display"),
 		&provider,
-		gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+		gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
 	);
+}
+
+fn setup_gtk_logging() {
+	glib::log_set_default_handler(|domain, level, message| {
+		let domain_str = domain.unwrap_or("No domain");
+		match level {
+			LogLevel::Error => error!(target: domain_str, "{message}"),
+			LogLevel::Critical => warn!(target: domain_str, "[CRITICAL] {message}"),
+			LogLevel::Warning => warn!(target: domain_str, "{message}"),
+			LogLevel::Message => {
+				let domain = domain.map_or_else(String::new, |domain| format!("{domain}: "));
+				eprintln!("{domain}{message}");
+			}
+			LogLevel::Info => info!(target: domain_str, "{message}"),
+			LogLevel::Debug => debug!(target: domain_str, "{message}"),
+		}
+		if matches!(
+			level,
+			LogLevel::Error | LogLevel::Critical | LogLevel::Warning
+		) {
+			eprintln!("Backtrace:\n{}", Backtrace::force_capture());
+		}
+	});
 }
 
 fn main() -> glib::ExitCode {
@@ -150,6 +180,7 @@ fn main() -> glib::ExitCode {
 		env::set_var("RUST_BACKTRACE", "1");
 	}
 	simple_logger::init_with_level(log::Level::Warn).unwrap();
+	setup_gtk_logging();
 
 	let app = Application::builder()
 		.application_id("me.rayzeq.Tryfol")
