@@ -114,7 +114,7 @@ impl<'a> Builder<'a> {
 			#[doc(hidden)]
 			mod #mod_name {
 				use super::*;
-				use gtk::prelude::*;
+				use ::gtk4::prelude::*;
 				#(#imports)*
 
 				// force recompilation when the file changes
