@@ -74,9 +74,9 @@ fn run_ui(app: &Application) {
 	let state: Rc<RefCell<State>> = Rc::new(RefCell::new(State {
 		windows: HashMap::new(),
 		modules: vec![
-			Box::new(hyprland::Module::new()),
-			Box::new(clock::Module::new()),
-			Box::new(audio::Module::new()),
+			Box::new(modules::Hyprland::new()),
+			Box::new(modules::Clock::new()),
+			Box::new(modules::Audio::new()),
 		],
 	}));
 	for monitor in monitors.iter::<Monitor>() {
