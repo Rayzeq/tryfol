@@ -77,6 +77,7 @@ fn run_ui(app: &Application) {
 			Box::new(modules::Hyprland::new()),
 			Box::new(modules::Clock::new()),
 			Box::new(modules::Audio::new()),
+			Box::new(modules::Darkman::new()),
 		],
 	}));
 	for monitor in monitors.iter::<Monitor>() {

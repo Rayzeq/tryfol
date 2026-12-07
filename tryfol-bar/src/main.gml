@@ -198,9 +198,7 @@ ApplicationWindow #root {
 
 				Label #brightness {}
 
-				Button #darkman .right {
-					label: ""
-				}
+				Button #darkman .right {}
 			}
 
 			Box #audio .module {
