@@ -1183,7 +1183,7 @@ dependencies = [
 [[package]]
 name = "hyprland"
 version = "0.4.0-beta.3"
-source = "git+https://github.com/mendess/hyprland-rs/?branch=pmendes%2Ffix-special-workspace#93b73f40e0f4b4f89a385b80d4113d7b13286325"
+source = "git+https://github.com/Rayzeq/hyprland-rs/?branch=pmendes%2Ffix-special-workspace#32b3d85afb6970c88178bf9c26a7667b098e832a"
 dependencies = [
  "async-stream",
  "chardetng",
@@ -1202,7 +1202,7 @@ dependencies = [
 [[package]]
 name = "hyprland-macros"
 version = "0.4.0-beta.3"
-source = "git+https://github.com/mendess/hyprland-rs/?branch=pmendes%2Ffix-special-workspace#93b73f40e0f4b4f89a385b80d4113d7b13286325"
+source = "git+https://github.com/Rayzeq/hyprland-rs/?branch=pmendes%2Ffix-special-workspace#32b3d85afb6970c88178bf9c26a7667b098e832a"
 dependencies = [
  "proc-macro2",
  "quote",

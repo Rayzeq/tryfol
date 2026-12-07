@@ -15,8 +15,8 @@ use gtk4::{
 use hyprland::{
 	data::{Client, Workspaces},
 	dispatch::{Dispatch, DispatchType},
-	event_listener::{Event, EventStream, WindowEventData},
-	shared::{HyprData, HyprDataActiveOptional, HyprDataVec, WorkspaceId},
+	event_listener::{Event, EventStream, WindowEventData, WorkspaceEventData},
+	shared::{HyprData, HyprDataActiveOptional, HyprDataVec, WorkspaceAddress, WorkspaceId},
 };
 use log::error;
 use regex::Regex;
@@ -199,31 +199,40 @@ async fn run(
 	let mut events = EventStream::new();
 	while let Some(event) = events.next().await.transpose()? {
 		match event {
-			Event::WorkspaceAdded(event) => {
+			Event::WorkspaceAdded(WorkspaceEventData {
+				name: _,
+				id: WorkspaceAddress::Regular(id),
+			}) => {
 				let hworkspaces = fetch_workspaces().await?;
 				let mut workspaces = workspaces.borrow_mut();
-				if let Some((monitor, windows)) = hworkspaces.get(&event.id)
+				if let Some((monitor, windows)) = hworkspaces.get(&id)
 					&& let Some(state) = workspaces.boxes.get_mut(monitor)
 				{
-					add_workspace(&state.container, event.id, *windows, &mut state.buttons);
+					add_workspace(&state.container, id, *windows, &mut state.buttons);
 				}
 				// keep previous workspaces because WorkspaceDeleted will be fired just after
 				workspaces.last_fetch.extend(hworkspaces);
 			}
-			Event::WorkspaceDeleted(event) => {
+			Event::WorkspaceDeleted(WorkspaceEventData {
+				name: _,
+				id: WorkspaceAddress::Regular(id),
+			}) => {
 				let mut workspaces = workspaces.borrow_mut();
-				if let Some(monitor) = workspaces.last_fetch.remove(&event.id).map(|x| x.0)
+				if let Some(monitor) = workspaces.last_fetch.remove(&id).map(|x| x.0)
 					&& let Some(state) = workspaces.boxes.get_mut(&monitor)
-					&& let Some(button) = state.buttons.remove(&event.id)
+					&& let Some(button) = state.buttons.remove(&id)
 				{
 					state.container.remove(&button);
 				}
 			}
-			Event::WorkspaceChanged(event) => {
+			Event::WorkspaceChanged(WorkspaceEventData {
+				name: _,
+				id: WorkspaceAddress::Regular(id),
+			}) => {
 				let mut workspaces = workspaces.borrow_mut();
-				if let Some(monitor) = workspaces.last_fetch.get(&event.id).map(|x| x.0.clone())
+				if let Some(monitor) = workspaces.last_fetch.get(&id).map(|x| x.0.clone())
 					&& let Some(state) = workspaces.boxes.get_mut(&monitor)
-					&& let Some(button) = state.buttons.get(&event.id)
+					&& let Some(button) = state.buttons.get(&id)
 				{
 					if let Some(current_active) = &state.current_active {
 						current_active.remove_css_class("active");
