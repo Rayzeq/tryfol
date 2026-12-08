@@ -15,7 +15,9 @@ use gtk4::{
 use hyprland::{
 	data::{Client, Workspaces},
 	dispatch::{Dispatch, DispatchType},
-	event_listener::{Event, EventStream, WindowEventData, WorkspaceEventData},
+	event_listener::{
+		Event, EventStream, WindowEventData, WorkspaceEventData, WorkspaceMovedEventData,
+	},
 	shared::{HyprData, HyprDataActiveOptional, HyprDataVec, WorkspaceAddress, WorkspaceId},
 };
 use log::error;
@@ -107,7 +109,7 @@ impl super::Module for Module {
 				let mut buttons = HashMap::new();
 				for (id, (monitor, windows)) in &workspaces.last_fetch {
 					if *monitor == name {
-						add_workspace(container, *id, *windows, &mut buttons);
+						create_workspace(container, *id, *windows, &mut buttons);
 					}
 				}
 
@@ -190,7 +192,7 @@ async fn run(
 
 		for (id, (monitor, windows)) in &hworkspaces {
 			if let Some(state) = workspaces.boxes.get_mut(monitor) {
-				add_workspace(&state.container, *id, *windows, &mut state.buttons);
+				create_workspace(&state.container, *id, *windows, &mut state.buttons);
 			}
 		}
 		workspaces.last_fetch = hworkspaces;
@@ -208,7 +210,7 @@ async fn run(
 				if let Some((monitor, windows)) = hworkspaces.get(&id)
 					&& let Some(state) = workspaces.boxes.get_mut(monitor)
 				{
-					add_workspace(&state.container, id, *windows, &mut state.buttons);
+					create_workspace(&state.container, id, *windows, &mut state.buttons);
 				}
 				// keep previous workspaces because WorkspaceDeleted will be fired just after
 				workspaces.last_fetch.extend(hworkspaces);
@@ -239,6 +241,24 @@ async fn run(
 					}
 					button.add_css_class("active");
 					state.current_active = Some(button.clone());
+				}
+			}
+			Event::WorkspaceMoved(WorkspaceMovedEventData {
+				name: _,
+				id: WorkspaceAddress::Regular(id),
+				monitor,
+			}) => {
+				let mut workspaces = workspaces.borrow_mut();
+				if let Some((previous_monitor, window_count)) = workspaces.last_fetch.remove(&id)
+					&& let Some(previous_state) = workspaces.boxes.get_mut(&previous_monitor)
+					&& let Some(button) = previous_state.buttons.remove(&id)
+				{
+					previous_state.container.remove(&button);
+					button.remove_css_class("active");
+					if let Some(state) = workspaces.boxes.get_mut(&monitor) {
+						add_workspace(&state.container, id, &mut state.buttons, button);
+					}
+					workspaces.last_fetch.insert(id, (monitor, window_count));
 				}
 			}
 			Event::ActiveWindowChanged(event) => {
@@ -305,7 +325,7 @@ async fn fetch_workspaces() -> anyhow::Result<HashMap<WorkspaceId, (String, u16)
 		.collect())
 }
 
-fn add_workspace(
+fn create_workspace(
 	container: &Box,
 	id: WorkspaceId,
 	windows: u16,
@@ -336,13 +356,22 @@ fn add_workspace(
 		));
 	});
 
+	add_workspace(container, id, buttons, root);
+}
+
+fn add_workspace(
+	container: &Box,
+	id: WorkspaceId,
+	buttons: &mut HashMap<WorkspaceId, Constellation>,
+	button: Constellation,
+) {
 	let previous = buttons
 		.iter()
 		.filter(|(i, _)| **i < id)
 		.max_by_key(|(id, _)| **id)
 		.map(|(_, button)| button);
-	container.insert_child_after(&root, previous);
-	buttons.insert(id, root);
+	container.insert_child_after(&button, previous);
+	buttons.insert(id, button);
 }
 
 async fn update_workspaces(workspaces: &Rc<RefCell<WorkspacesState>>) -> anyhow::Result<()> {
