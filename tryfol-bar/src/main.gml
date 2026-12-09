@@ -1,6 +1,7 @@
 use gtk4::{
-	Align, ApplicationWindow, ArrowType, Box, Button, Calendar, EventControllerMotion, Label,
-	MenuButton, Popover, Revealer, RevealerTransitionType, glib::DateTime, pango::EllipsizeMode,
+	Align, ApplicationWindow, ArrowType, Box, Button, Calendar, EventControllerMotion,
+	EventControllerScroll, EventControllerScrollFlags, Label, MenuButton, Popover, Revealer,
+	RevealerTransitionType, glib::DateTime, pango::EllipsizeMode,
 };
 use things::StopFuckingWithMyClockLayout;
 
@@ -202,8 +203,16 @@ ApplicationWindow #root {
 			}
 
 			Box #audio .module {
-				Button #audio_input .left {}
-				Button #audio_output {}
+				Button #audio_input .left {
+					@controller EventControllerScroll #audio_input_scroll_controller {
+						flags: EventControllerScrollFlags::VERTICAL
+					}
+				}
+				Button #audio_output {
+					@controller EventControllerScroll #audio_output_scroll_controller {
+						flags: EventControllerScrollFlags::VERTICAL
+					}
+				}
 			}
 		}
 	}

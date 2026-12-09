@@ -1,7 +1,7 @@
 use std::{borrow::Cow, cell::RefCell, rc::Rc};
 
 use gtk4::{
-	Button, EventControllerScroll, EventControllerScrollFlags,
+	Button,
 	gdk::Monitor,
 	glib::{self, Propagation, clone},
 	prelude::*,
@@ -54,37 +54,36 @@ impl super::Module for Module {
 					});
 			}
 		});
-		let scroll_controller = EventControllerScroll::new(EventControllerScrollFlags::VERTICAL);
 		let context = Rc::clone(&self.context);
-		scroll_controller.connect_scroll(move |_, _, dy| {
-			if let Some(context) = &*context.borrow()
-				&& context.get_state() == State::Ready
-			{
-				let mut set = context.introspect();
-				context
-					.introspect()
-					.get_source_info_by_name(SOURCE, move |res| {
-						if let ListResult::Item(info) = res {
-							let mut volume = info.volume;
-							#[expect(
-								clippy::cast_possible_truncation,
-								reason = "only need integer precision"
-							)]
-							#[expect(clippy::cast_sign_loss, reason = "this is positive")]
-							let step =
-								Volume((dy.abs() * f64::from(Volume::NORMAL.0) / 100.) as u32);
-							if dy < 0. {
-								volume.increase(step);
-							} else {
-								volume.decrease(step);
+		main.audio_input_scroll_controller
+			.connect_scroll(move |_, _, dy| {
+				if let Some(context) = &*context.borrow()
+					&& context.get_state() == State::Ready
+				{
+					let mut set = context.introspect();
+					context
+						.introspect()
+						.get_source_info_by_name(SOURCE, move |res| {
+							if let ListResult::Item(info) = res {
+								let mut volume = info.volume;
+								#[expect(
+									clippy::cast_possible_truncation,
+									reason = "only need integer precision"
+								)]
+								#[expect(clippy::cast_sign_loss, reason = "this is positive")]
+								let step =
+									Volume((dy.abs() * f64::from(Volume::NORMAL.0) / 100.) as u32);
+								if dy < 0. {
+									volume.increase(step);
+								} else {
+									volume.decrease(step);
+								}
+								set.set_source_volume_by_index(info.index, &volume, None);
 							}
-							set.set_source_volume_by_index(info.index, &volume, None);
-						}
-					});
-			}
-			Propagation::Proceed
-		});
-		main.audio_input.add_controller(scroll_controller);
+						});
+				}
+				Propagation::Proceed
+			});
 
 		let context = Rc::clone(&self.context);
 		main.audio_output.connect_clicked(move |_| {
@@ -101,37 +100,36 @@ impl super::Module for Module {
 					});
 			}
 		});
-		let scroll_controller = EventControllerScroll::new(EventControllerScrollFlags::VERTICAL);
 		let context = Rc::clone(&self.context);
-		scroll_controller.connect_scroll(move |_, _, dy| {
-			if let Some(context) = &*context.borrow()
-				&& context.get_state() == State::Ready
-			{
-				let mut set = context.introspect();
-				context
-					.introspect()
-					.get_sink_info_by_name(SINK, move |res| {
-						if let ListResult::Item(info) = res {
-							let mut volume = info.volume;
-							#[expect(
-								clippy::cast_possible_truncation,
-								reason = "only need integer precision"
-							)]
-							#[expect(clippy::cast_sign_loss, reason = "this is positive")]
-							let step =
-								Volume((dy.abs() * f64::from(Volume::NORMAL.0) / 100.) as u32);
-							if dy < 0. {
-								volume.increase(step);
-							} else {
-								volume.decrease(step);
+		main.audio_output_scroll_controller
+			.connect_scroll(move |_, _, dy| {
+				if let Some(context) = &*context.borrow()
+					&& context.get_state() == State::Ready
+				{
+					let mut set = context.introspect();
+					context
+						.introspect()
+						.get_sink_info_by_name(SINK, move |res| {
+							if let ListResult::Item(info) = res {
+								let mut volume = info.volume;
+								#[expect(
+									clippy::cast_possible_truncation,
+									reason = "only need integer precision"
+								)]
+								#[expect(clippy::cast_sign_loss, reason = "this is positive")]
+								let step =
+									Volume((dy.abs() * f64::from(Volume::NORMAL.0) / 100.) as u32);
+								if dy < 0. {
+									volume.increase(step);
+								} else {
+									volume.decrease(step);
+								}
+								set.set_sink_volume_by_index(info.index, &volume, None);
 							}
-							set.set_sink_volume_by_index(info.index, &volume, None);
-						}
-					});
-			}
-			Propagation::Proceed
-		});
-		main.audio_output.add_controller(scroll_controller);
+						});
+				}
+				Propagation::Proceed
+			});
 
 		self.buttons
 			.borrow_mut()
