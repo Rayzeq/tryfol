@@ -1,3 +1,4 @@
+#![feature(try_blocks)]
 // gio's futures are not send, so ours can't be either
 #![allow(clippy::future_not_send)]
 
@@ -18,7 +19,7 @@ use gtk4::{
 	glib::{LogLevel, clone},
 	prelude::*,
 };
-use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use log::{debug, error, info, warn};
 
 mod backend;
@@ -78,6 +79,7 @@ fn run_ui(app: &Application) {
 			Box::new(modules::Clock::new()),
 			Box::new(modules::Audio::new()),
 			Box::new(modules::Darkman::new()),
+			Box::new(modules::Brightness::new()),
 		],
 	}));
 	for monitor in monitors.iter::<Monitor>() {
@@ -113,6 +115,8 @@ fn create_window(app: &Application, monitor: &Monitor, modules: &[Box<dyn Module
 	root.set_layer(Layer::Top);
 	root.set_monitor(Some(monitor));
 	root.auto_exclusive_zone_enable();
+	// needed for keyboard modifiers on mouse events
+	root.set_keyboard_mode(KeyboardMode::OnDemand);
 
 	root.set_anchor(Edge::Left, true);
 	root.set_anchor(Edge::Right, true);

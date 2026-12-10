@@ -2781,6 +2781,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-udev"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3dbe0d4f4d5f5e384a118d87d5681a1d7e9b18dd1de7018da39f9f6497e0020a"
+dependencies = [
+ "futures-core",
+ "tokio",
+ "udev",
+]
+
+[[package]]
 name = "tokio-util"
 version = "0.7.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2982,9 +2993,10 @@ dependencies = [
  "serde_repr",
  "simple_logger",
  "tokio",
- "udev",
+ "tokio-udev",
  "wl-nl80211",
  "zbus",
+ "zbus_systemd",
 ]
 
 [[package]]
@@ -3563,6 +3575,16 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "zbus_utils",
+]
+
+[[package]]
+name = "zbus_systemd"
+version = "0.26201.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "670a53e453e8c9f29ed81e109cace34f4d9d30aedca4c40d5f1c83937c03a5fd"
+dependencies = [
+ "serde",
+ "zbus",
 ]
 
 [[package]]

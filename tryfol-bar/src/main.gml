@@ -197,7 +197,11 @@ ApplicationWindow #root {
 					}
 				}
 
-				Label #brightness {}
+				Label #brightness {
+					@controller EventControllerScroll #brightness_scroll_controller {
+						flags: EventControllerScrollFlags::VERTICAL
+					}
+				}
 
 				Button #darkman .right {}
 			}

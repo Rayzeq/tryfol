@@ -45,7 +45,7 @@ impl Module {
 							return;
 						}
 					};
-					// get the color scheme after creating the stream to be sure not to miss any
+					// get the color scheme after creating the stream to be sure not to miss any change
 					let color_scheme = match settings.color_scheme().await {
 						Ok(x) => x,
 						Err(e) => {
