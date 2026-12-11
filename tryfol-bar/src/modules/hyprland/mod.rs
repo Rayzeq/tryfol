@@ -8,7 +8,7 @@ use std::{
 use anyhow::Context;
 use futures::StreamExt;
 use gtk4::{
-	Box, Label, gdk,
+	Box, gdk,
 	glib::{self, clone},
 	prelude::*,
 };
@@ -23,7 +23,7 @@ use hyprland::{
 use log::error;
 use regex::Regex;
 
-use crate::{HasTooltip, MainWindow};
+use crate::MainWindow;
 
 mod constellation;
 use constellation::Constellation;
@@ -60,22 +60,27 @@ struct Monitor {
 	workspaces: HashMap<WorkspaceId, Constellation>,
 }
 
+state! {
+	WindowState,
+	#[nullable] title: RefCell<Option<String>>
+}
+
 pub struct Module {
 	monitors: Rc<RefCell<HashMap<String, Monitor>>>,
-	windows: Rc<RefCell<(Option<String>, Vec<Label>)>>,
+	window_state: WindowState,
 }
 
 impl Module {
 	pub fn new() -> Self {
 		let monitors: Rc<RefCell<HashMap<String, Monitor>>> = Rc::default();
-		let windows: Rc<RefCell<(Option<String>, Vec<Label>)>> = Rc::default();
+		let window_state = WindowState::new();
 		glib::spawn_future_local(clone!(
 			#[strong]
 			monitors,
 			#[strong]
-			windows,
+			window_state,
 			async move {
-				if let Err(e) = run(monitors, windows).await {
+				if let Err(e) = run(monitors, window_state).await {
 					error!("Error in Hyprland module: {e:?}");
 				} else {
 					error!("Hyprland events stopped");
@@ -83,15 +88,28 @@ impl Module {
 			}
 		));
 
-		Self { monitors, windows }
+		Self {
+			monitors,
+			window_state,
+		}
 	}
 }
 
 impl super::Module for Module {
 	fn add_monitor(&self, monitor: &gdk::Monitor, main: &MainWindow) {
-		let mut windows = self.windows.borrow_mut();
-		update_window(&main.window, windows.0.as_deref());
-		windows.1.push(main.window.clone());
+		self.window_state
+			.bind_property("title", &main.window, "label")
+			.sync_create()
+			.build();
+		self.window_state
+			.bind_property("title", &main.window, "tooltip-markup")
+			.sync_create()
+			.build();
+		self.window_state
+			.bind_property("title", &main.window, "visible")
+			.transform_to(|_, title: Option<String>| Some(title.is_some()))
+			.sync_create()
+			.build();
 
 		let finish_init =
 			|name, container: &Box, monitors: &Rc<RefCell<HashMap<String, Monitor>>>| {
@@ -126,11 +144,6 @@ impl super::Module for Module {
 	}
 
 	fn remove_monitor(&self, main: &MainWindow) {
-		let mut windows = self.windows.borrow_mut();
-		if let Some(index) = windows.1.iter().position(|x| *x == main.window) {
-			windows.1.swap_remove(index);
-		}
-
 		if let Some(monitor) = self
 			.monitors
 			.borrow_mut()
@@ -176,7 +189,7 @@ impl Monitor {
 
 async fn run(
 	monitors: Rc<RefCell<HashMap<String, Monitor>>>,
-	windows: Rc<RefCell<(Option<String>, Vec<Label>)>>,
+	window_state: WindowState,
 ) -> anyhow::Result<()> {
 	let mut events = EventStream::new();
 
@@ -187,11 +200,7 @@ async fn run(
 			title: client.title,
 			address: client.address,
 		});
-		let mut windows = windows.borrow_mut();
-		for window in &windows.1 {
-			update_window(window, Some(&current_window));
-		}
-		windows.0 = Some(current_window);
+		window_state.set_title(Some(current_window));
 	}
 	sync_monitors(&monitors).await?;
 
@@ -251,11 +260,7 @@ async fn run(
 			}
 			Event::ActiveWindowChanged(event) => {
 				let current_window = event.as_ref().map(format_window);
-				let mut windows = windows.borrow_mut();
-				for window in &windows.1 {
-					update_window(window, current_window.as_deref());
-				}
-				windows.0 = current_window;
+				window_state.set_title(current_window);
 			}
 			Event::WindowOpened(event) => {
 				let should_kill = AUTOKILL.contains(&event.window_title.as_str());
@@ -293,17 +298,6 @@ fn format_window(window: &WindowEventData) -> String {
 		title = pattern.replace_all(&title, *replacement).into_owned();
 	}
 	title
-}
-
-fn update_window(label: &Label, title: Option<&str>) {
-	let Some(title) = title else {
-		label.set_visible(false);
-		return;
-	};
-
-	label.set_visible(true);
-	label.set_markup(title);
-	label.set_better_tooltip_markup(Some(title.to_owned()));
 }
 
 async fn sync_monitors(monitors: &Rc<RefCell<HashMap<String, Monitor>>>) -> anyhow::Result<()> {

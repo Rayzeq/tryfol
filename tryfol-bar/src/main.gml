@@ -52,9 +52,12 @@ ApplicationWindow #root {
 			}
 
 			Label #window .module {
+				visible: false
+
+				use_markup: true
 				single_line_mode: true
 				ellipsize: EllipsizeMode::End
-				visible: false
+				has_tooltip: true
 			}
 
 			Box #systray .module {
