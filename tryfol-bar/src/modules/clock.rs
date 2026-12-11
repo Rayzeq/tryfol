@@ -1,58 +1,53 @@
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, time::Duration};
 
 use gtk4::{
-	MenuButton,
 	gdk::Monitor,
-	glib::{self, ControlFlow, clone},
+	glib::{self, ControlFlow, clone, object::ObjectExt},
 };
 use jiff::ZonedDateTime;
 
 use crate::MainWindow;
 
+state! {
+	State,
+	text: RefCell<String>
+}
+
 pub struct Module {
-	buttons: Rc<RefCell<Vec<MenuButton>>>,
+	state: State,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let buttons: Rc<RefCell<Vec<MenuButton>>> = Rc::default();
+		let state = State::new();
 
 		glib::timeout_add_local(
 			Duration::from_secs(1),
 			clone!(
 				#[strong]
-				buttons,
+				state,
 				move || {
-					let time = get_time();
-					for button in &*buttons.borrow() {
-						button.set_label(&time);
-					}
+					let time = ZonedDateTime::now()
+						.strftime("%d %b %Y %T")
+						.to_string()
+						.to_lowercase();
+					state.set_text(time);
 					ControlFlow::Continue
 				}
 			),
 		);
 
-		Self { buttons }
+		Self { state }
 	}
 }
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
-		main.clock.set_label(&get_time());
-		self.buttons.borrow_mut().push(main.clock.clone());
+		self.state
+			.bind_property("text", &main.clock, "label")
+			.sync_create()
+			.build();
 	}
 
-	fn remove_monitor(&self, main: &MainWindow) {
-		let mut buttons = self.buttons.borrow_mut();
-		if let Some(index) = buttons.iter().position(|b| *b == main.clock) {
-			buttons.swap_remove(index);
-		}
-	}
-}
-
-fn get_time() -> String {
-	ZonedDateTime::now()
-		.strftime("%d %b %Y %T")
-		.to_string()
-		.to_lowercase()
+	fn remove_monitor(&self, _main: &MainWindow) {}
 }
