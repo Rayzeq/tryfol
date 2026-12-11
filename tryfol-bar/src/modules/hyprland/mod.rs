@@ -1,14 +1,14 @@
 use std::{
 	cell::{Cell, RefCell},
-	collections::HashMap,
+	collections::{HashMap, HashSet},
 	rc::Rc,
 	sync::LazyLock,
 };
 
+use anyhow::Context;
 use futures::StreamExt;
 use gtk4::{
-	Box, Label,
-	gdk::Monitor,
+	Box, Label, gdk,
 	glib::{self, clone},
 	prelude::*,
 };
@@ -28,6 +28,7 @@ use crate::{HasTooltip, MainWindow};
 mod constellation;
 use constellation::Constellation;
 
+const ACTIVE_WORKSPACE_CLASS: &str = "active";
 const AUTOKILL: &[&str] = &["Update - Sublime Text", "Update - Sublime Merge"];
 
 #[expect(
@@ -42,113 +43,81 @@ static REWRITES: LazyLock<[(Regex, &'static str); 6]> = LazyLock::new(|| {
 			"<span foreground=\"#ff0000\">󰗃</span>  $1",
 		),
 		(
-			Regex::new(r"(.*) — Mozilla Firefox Private Browsing").unwrap(),
+			Regex::new(r"(.*) — Mozilla Firefox Private Browsing$").unwrap(),
 			"<span foreground=\"#b13dff\">󰈹</span>  $1",
 		),
-		(Regex::new(r"(.*) — Mozilla Firefox").unwrap(), "󰈹  $1"),
-		(Regex::new(r"(.*) - Sublime Text \(.*\)").unwrap(), "  $1"),
-		(Regex::new(r"(.*) - Discord").unwrap(), "󰙯  $1"),
+		(Regex::new(r"(.*) — Mozilla Firefox$").unwrap(), "󰈹  $1"),
+		(Regex::new(r"(.*) - Sublime Text \(.*\)$").unwrap(), "  $1"),
+		(Regex::new(r"(.*) - Discord$").unwrap(), "󰙯  $1"),
 		// remove space between icons
 		(Regex::new(r"([>󰀁-󱫰-])  ([<󰀁-󱫰-])").unwrap(), "$1 $2"),
 	]
 });
 
 #[derive(Default)]
-struct WorkspaceState {
-	container: Box,
-	current_active: Option<Constellation>,
-	buttons: HashMap<WorkspaceId, Constellation>,
-}
-
-#[derive(Default)]
-struct WorkspacesState {
-	last_fetch: HashMap<WorkspaceId, (String, u16)>,
-	boxes: HashMap<String, WorkspaceState>,
+struct Monitor {
+	container: Option<Box>,
+	workspaces: HashMap<WorkspaceId, Constellation>,
 }
 
 pub struct Module {
-	workspaces: Rc<RefCell<WorkspacesState>>,
+	monitors: Rc<RefCell<HashMap<String, Monitor>>>,
 	windows: Rc<RefCell<(Option<String>, Vec<Label>)>>,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let workspaces: Rc<RefCell<WorkspacesState>> = Rc::default();
+		let monitors: Rc<RefCell<HashMap<String, Monitor>>> = Rc::default();
 		let windows: Rc<RefCell<(Option<String>, Vec<Label>)>> = Rc::default();
 		glib::spawn_future_local(clone!(
 			#[strong]
-			workspaces,
+			monitors,
 			#[strong]
 			windows,
 			async move {
-				if let Err(e) = run(workspaces, windows).await {
+				if let Err(e) = run(monitors, windows).await {
 					error!("Error in Hyprland module: {e:?}");
 				} else {
-					error!("Hypland events stopped");
+					error!("Hyprland events stopped");
 				}
 			}
 		));
 
-		Self {
-			workspaces,
-			windows,
-		}
+		Self { monitors, windows }
 	}
 }
 
 impl super::Module for Module {
-	fn add_monitor(&self, monitor: &Monitor, main: &MainWindow) {
+	fn add_monitor(&self, monitor: &gdk::Monitor, main: &MainWindow) {
 		let mut windows = self.windows.borrow_mut();
 		update_window(&main.window, windows.0.as_deref());
 		windows.1.push(main.window.clone());
 
 		let finish_init =
-			|name: &str, container: &Box, workspaces: &Rc<RefCell<WorkspacesState>>| {
-				let mut workspaces = workspaces.borrow_mut();
+			|name, container: &Box, monitors: &Rc<RefCell<HashMap<String, Monitor>>>| {
+				let mut monitors = monitors.borrow_mut();
+				let monitor = monitors.entry(String::from(name)).or_default();
 
-				let mut buttons = HashMap::new();
-				for (id, (monitor, windows)) in &workspaces.last_fetch {
-					if *monitor == name {
-						create_workspace(container, *id, *windows, &mut buttons);
-					}
-				}
-
-				let current_active = if buttons.len() == 1
-					&& let Some(button) = buttons.values().next()
-				{
-					button.add_css_class("active");
-					Some(button.clone())
-				} else {
-					None
-				};
-
-				workspaces.boxes.insert(
-					name.to_string(),
-					WorkspaceState {
-						container: container.clone(),
-						current_active,
-						buttons,
-					},
-				);
+				monitor.set_container(Some(container.clone()));
 			};
 
 		if let Some(name) = monitor.connector() {
-			finish_init(&name, &main.workspaces, &self.workspaces);
+			finish_init(name, &main.workspaces, &self.monitors);
 		} else {
 			let signal_id = Rc::new(Cell::new(None));
 			let id = monitor.connect_connector_notify(clone!(
-				#[strong(rename_to = container)]
+				#[weak(rename_to = container)]
 				main.workspaces,
-				#[strong(rename_to = workspaces)]
-				self.workspaces,
+				#[weak(rename_to = monitors)]
+				self.monitors,
 				#[strong]
 				signal_id,
 				move |monitor| {
 					if let Some(name) = monitor.connector() {
-						finish_init(&name, &container, &workspaces);
-					}
-					if let Some(id) = signal_id.take() {
-						monitor.disconnect(id);
+						finish_init(name, &container, &monitors);
+						if let Some(id) = signal_id.take() {
+							monitor.disconnect(id);
+						}
 					}
 				}
 			));
@@ -162,17 +131,56 @@ impl super::Module for Module {
 			windows.1.swap_remove(index);
 		}
 
-		let mut workspaces = self.workspaces.borrow_mut();
-		workspaces
-			.boxes
-			.retain(|_, state| state.container != main.workspaces);
+		if let Some(monitor) = self
+			.monitors
+			.borrow_mut()
+			.values_mut()
+			.find(|m| matches!(&m.container, Some(monitor) if *monitor == main.workspaces))
+		{
+			monitor.set_container(None);
+		}
+	}
+}
+
+impl Monitor {
+	fn set_container(&mut self, container: Option<Box>) {
+		if let Some(old_container) = self.container.take() {
+			for button in self.workspaces.values() {
+				old_container.remove(button);
+			}
+		}
+
+		if let Some(new_container) = &container {
+			let mut workspaces: Vec<_> = self.workspaces.iter().collect();
+			workspaces.sort_by_key(|(id, _)| **id);
+			for (_, button) in workspaces {
+				new_container.append(button);
+			}
+		}
+		self.container = container;
+	}
+
+	fn insert_workspace(&mut self, id: WorkspaceId, button: Constellation) {
+		if let Some(container) = &self.container {
+			let previous = self
+				.workspaces
+				.iter()
+				.filter(|(i, _)| **i < id)
+				.max_by_key(|(id, _)| **id)
+				.map(|(_, workspace)| workspace);
+			container.insert_child_after(&button, previous);
+		}
+		self.workspaces.insert(id, button);
 	}
 }
 
 async fn run(
-	workspaces: Rc<RefCell<WorkspacesState>>,
+	monitors: Rc<RefCell<HashMap<String, Monitor>>>,
 	windows: Rc<RefCell<(Option<String>, Vec<Label>)>>,
 ) -> anyhow::Result<()> {
+	let mut events = EventStream::new();
+
+	// fetch data after starting to listen to events to not miss anything
 	if let Some(client) = Client::get_active_async().await? {
 		let current_window = format_window(&WindowEventData {
 			class: client.class,
@@ -185,62 +193,34 @@ async fn run(
 		}
 		windows.0 = Some(current_window);
 	}
+	sync_monitors(&monitors).await?;
 
-	let hworkspaces = fetch_workspaces().await?;
-	{
-		let mut workspaces = workspaces.borrow_mut();
-
-		for (id, (monitor, windows)) in &hworkspaces {
-			if let Some(state) = workspaces.boxes.get_mut(monitor) {
-				create_workspace(&state.container, *id, *windows, &mut state.buttons);
-			}
-		}
-		workspaces.last_fetch = hworkspaces;
-	}
-
-	let mut events = EventStream::new();
 	while let Some(event) = events.next().await.transpose()? {
 		match event {
 			Event::WorkspaceAdded(WorkspaceEventData {
 				name: _,
-				id: WorkspaceAddress::Regular(id),
-			}) => {
-				let hworkspaces = fetch_workspaces().await?;
-				let mut workspaces = workspaces.borrow_mut();
-				if let Some((monitor, windows)) = hworkspaces.get(&id)
-					&& let Some(state) = workspaces.boxes.get_mut(monitor)
-				{
-					create_workspace(&state.container, id, *windows, &mut state.buttons);
-				}
-				// keep previous workspaces because WorkspaceDeleted will be fired just after
-				workspaces.last_fetch.extend(hworkspaces);
-			}
+				// just check that it's a regular workspace, we need to fetch everything
+				// because we don't know on which monitor the workspace was added
+				id: WorkspaceAddress::Regular(_),
+			}) => sync_monitors(&monitors).await?,
 			Event::WorkspaceDeleted(WorkspaceEventData {
 				name: _,
 				id: WorkspaceAddress::Regular(id),
-			}) => {
-				let mut workspaces = workspaces.borrow_mut();
-				if let Some(monitor) = workspaces.last_fetch.remove(&id).map(|x| x.0)
-					&& let Some(state) = workspaces.boxes.get_mut(&monitor)
-					&& let Some(button) = state.buttons.remove(&id)
-				{
-					state.container.remove(&button);
-				}
-			}
+			}) => clean_monitors(&mut monitors.borrow_mut(), |i, _| i == id),
 			Event::WorkspaceChanged(WorkspaceEventData {
 				name: _,
 				id: WorkspaceAddress::Regular(id),
 			}) => {
-				let mut workspaces = workspaces.borrow_mut();
-				if let Some(monitor) = workspaces.last_fetch.get(&id).map(|x| x.0.clone())
-					&& let Some(state) = workspaces.boxes.get_mut(&monitor)
-					&& let Some(button) = state.buttons.get(&id)
-				{
-					if let Some(current_active) = &state.current_active {
-						current_active.remove_css_class("active");
+				let monitors = monitors.borrow();
+				let monitor = monitors.values().find(|m| m.workspaces.contains_key(&id));
+				if let Some(monitor) = monitor {
+					for (i, button) in &monitor.workspaces {
+						if *i == id {
+							button.add_css_class(ACTIVE_WORKSPACE_CLASS);
+						} else {
+							button.remove_css_class(ACTIVE_WORKSPACE_CLASS);
+						}
 					}
-					button.add_css_class("active");
-					state.current_active = Some(button.clone());
 				}
 			}
 			Event::WorkspaceMoved(WorkspaceMovedEventData {
@@ -248,17 +228,25 @@ async fn run(
 				id: WorkspaceAddress::Regular(id),
 				monitor,
 			}) => {
-				let mut workspaces = workspaces.borrow_mut();
-				if let Some((previous_monitor, window_count)) = workspaces.last_fetch.remove(&id)
-					&& let Some(previous_state) = workspaces.boxes.get_mut(&previous_monitor)
-					&& let Some(button) = previous_state.buttons.remove(&id)
-				{
-					previous_state.container.remove(&button);
-					button.remove_css_class("active");
-					if let Some(state) = workspaces.boxes.get_mut(&monitor) {
-						add_workspace(&state.container, id, &mut state.buttons, button);
+				let mut monitors = monitors.borrow_mut();
+				let mut saved_button = None;
+				clean_monitors(&mut monitors, |i, button| {
+					if i == id {
+						saved_button = Some(button.clone());
+						true
+					} else {
+						false
 					}
-					workspaces.last_fetch.insert(id, (monitor, window_count));
+				});
+				// should always be Some()
+				if let Some(button) = saved_button {
+					let monitor = monitors.entry(monitor).or_default();
+					if monitor.workspaces.is_empty() {
+						button.add_css_class(ACTIVE_WORKSPACE_CLASS);
+					} else {
+						button.remove_css_class(ACTIVE_WORKSPACE_CLASS);
+					}
+					monitor.insert_workspace(id, button);
 				}
 			}
 			Event::ActiveWindowChanged(event) => {
@@ -271,8 +259,9 @@ async fn run(
 			}
 			Event::WindowOpened(event) => {
 				let should_kill = AUTOKILL.contains(&event.window_title.as_str());
-				if should_kill
-					&& let Err(e) = Dispatch::call_async(DispatchType::Custom(
+				if should_kill {
+					// a window will be killed, triggering the sync in WindowClosed
+					Dispatch::call_async(DispatchType::Custom(
 						&format!(
 							r#"hl.dsp.window.close({{ window = "address:{}" }})"#,
 							event.window_address
@@ -280,13 +269,13 @@ async fn run(
 						"",
 					))
 					.await
-				{
-					error!("Failed to close window: {e:?}");
+					.context("Failed to close window")?;
+				} else {
+					sync_monitors(&monitors).await?;
 				}
-				update_workspaces(&workspaces).await?;
 			}
 			Event::WindowClosed(_) | Event::WindowMoved(_) => {
-				update_workspaces(&workspaces).await?;
+				sync_monitors(&monitors).await?;
 			}
 			_ => (),
 		}
@@ -297,11 +286,11 @@ async fn run(
 
 fn format_window(window: &WindowEventData) -> String {
 	let mut title = html_escape::encode_text(&window.title).into_owned();
-	for (pattern, replacement) in REWRITES.iter() {
-		title = pattern.replace(&title, *replacement).into_owned();
-	}
 	if window.class == "kitty" {
 		title = "  ".to_owned() + &title;
+	}
+	for (pattern, replacement) in REWRITES.iter() {
+		title = pattern.replace_all(&title, *replacement).into_owned();
 	}
 	title
 }
@@ -317,77 +306,79 @@ fn update_window(label: &Label, title: Option<&str>) {
 	label.set_better_tooltip_markup(Some(title.to_owned()));
 }
 
-async fn fetch_workspaces() -> anyhow::Result<HashMap<WorkspaceId, (String, u16)>> {
+async fn sync_monitors(monitors: &Rc<RefCell<HashMap<String, Monitor>>>) -> anyhow::Result<()> {
 	let workspaces = Workspaces::get_async().await?.to_vec();
-	Ok(workspaces
-		.into_iter()
-		.filter_map(|w| w.id.map(|id| (id, (w.monitor, w.windows))))
-		.collect())
-}
 
-fn create_workspace(
-	container: &Box,
-	id: WorkspaceId,
-	windows: u16,
-	buttons: &mut HashMap<WorkspaceId, Constellation>,
-) {
-	let root = Constellation::new();
-	root.set_point_count(u32::from(windows));
+	let mut monitors = monitors.borrow_mut();
+	let mut ids: HashSet<_> = monitors
+		.values()
+		.flat_map(|m| m.workspaces.keys().copied())
+		.collect();
 
-	root.connect_clicked(move |this| {
-		glib::spawn_future_local(clone!(
-			#[weak]
-			this,
-			async move {
-				// trying to switch to the current workspace is an error
-				if this.has_css_class("active") {
-					return;
-				}
+	// this will create and delete workspaces to sync our state, but it won't
+	// move workspaces between monitors (and will create a duplicate workspace
+	// if that kind of desync is present)
+	for workspace in workspaces {
+		let Some(id) = workspace.id else {
+			continue;
+		};
 
-				if let Err(e) = Dispatch::call_async(DispatchType::Custom(
-					&format!("hl.dsp.focus({{ workspace = {id} }})"),
-					"",
-				))
-				.await
-				{
-					error!("Failed to change workspace: {e:?}");
-				}
-			}
-		));
-	});
+		ids.remove(&id);
+		let monitor = monitors.entry(workspace.monitor).or_default();
+		if let Some(button) = monitor.workspaces.get(&id) {
+			button.set_point_count(u32::from(workspace.windows));
+		} else {
+			let button = create_button(id);
+			button.set_point_count(u32::from(workspace.windows));
 
-	add_workspace(container, id, buttons, root);
-}
-
-fn add_workspace(
-	container: &Box,
-	id: WorkspaceId,
-	buttons: &mut HashMap<WorkspaceId, Constellation>,
-	button: Constellation,
-) {
-	let previous = buttons
-		.iter()
-		.filter(|(i, _)| **i < id)
-		.max_by_key(|(id, _)| **id)
-		.map(|(_, button)| button);
-	container.insert_child_after(&button, previous);
-	buttons.insert(id, button);
-}
-
-async fn update_workspaces(workspaces: &Rc<RefCell<WorkspacesState>>) -> anyhow::Result<()> {
-	let hworkspaces = fetch_workspaces().await?;
-	let mut workspaces = workspaces.borrow_mut();
-	for (id, (monitor, windows)) in &hworkspaces {
-		if let Some(state) = workspaces.boxes.get(monitor)
-			&& let Some(button) = state.buttons.get(id)
-		{
-			button.set_point_count(u32::from(*windows));
+			monitor.insert_workspace(id, button);
 		}
 	}
 
-	// keep previous workspaces because WorkspaceDeleted will be fired
-	// just after WindowMoved
-	workspaces.last_fetch.extend(hworkspaces);
+	clean_monitors(&mut monitors, |id, _| ids.contains(&id));
 
 	Ok(())
+}
+
+fn clean_monitors(
+	monitors: &mut HashMap<String, Monitor>,
+	mut remove: impl FnMut(WorkspaceId, &Constellation) -> bool,
+) {
+	monitors.retain(|_, monitor| {
+		monitor.workspaces.retain(|id, button| {
+			if remove(*id, button) {
+				if let Some(container) = &monitor.container {
+					container.remove(button);
+				}
+				false
+			} else {
+				true
+			}
+		});
+
+		if monitor.workspaces.len() == 1
+			&& let Some(button) = monitor.workspaces.values().next()
+		{
+			button.add_css_class(ACTIVE_WORKSPACE_CLASS);
+		}
+
+		!monitor.workspaces.is_empty() || monitor.container.is_some()
+	});
+}
+
+fn create_button(id: WorkspaceId) -> Constellation {
+	let button = Constellation::new();
+	button.connect_clicked(move |_| {
+		glib::spawn_future_local(async move {
+			if let Err(e) = Dispatch::call_async(DispatchType::Custom(
+				&format!("hl.dsp.focus({{ workspace = {id} }})"),
+				"",
+			))
+			.await
+			{
+				error!("Failed to change workspace: {e:?}");
+			}
+		});
+	});
+	button
 }
