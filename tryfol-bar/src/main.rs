@@ -22,6 +22,8 @@ use gtk4::{
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use log::{debug, error, info, warn};
 
+#[macro_use]
+mod state;
 mod backend;
 mod bluetooth;
 mod extensions;
