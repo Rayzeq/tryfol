@@ -1,9 +1,8 @@
-use std::{cell::RefCell, iter, process::Stdio, rc::Rc};
+use std::{cell::RefCell, iter, process::Stdio};
 
 use ashpd::desktop::settings::{ColorScheme, Settings};
 use futures::{StreamExt, stream};
 use gtk4::{
-	Button,
 	gdk::Monitor,
 	glib::{self, clone},
 	prelude::*,
@@ -13,21 +12,22 @@ use tokio::process::Command;
 
 use crate::MainWindow;
 
+state! {
+	State,
+	text: RefCell<String>
+}
+
 pub struct Module {
-	last_icon: Rc<RefCell<Option<&'static str>>>,
-	buttons: Rc<RefCell<Vec<Button>>>,
+	state: State,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let last_icon: Rc<RefCell<Option<&'static str>>> = Rc::default();
-		let buttons: Rc<RefCell<Vec<Button>>> = Rc::default();
+		let state = State::new();
 
 		glib::spawn_future_local(clone!(
 			#[strong]
-			last_icon,
-			#[strong]
-			buttons,
+			state,
 			async move {
 				let settings = match Settings::new().await {
 					Ok(x) => x,
@@ -55,30 +55,26 @@ impl Module {
 					};
 					let mut events = stream::iter(iter::once(color_scheme)).chain(events);
 					while let Some(color_scheme) = events.next().await {
-						let icon = match color_scheme {
+						state.set_text(match color_scheme {
 							ColorScheme::NoPreference => "?",
 							ColorScheme::PreferDark => "󰖙",
 							ColorScheme::PreferLight => "",
-						};
-						last_icon.borrow_mut().replace(icon);
-						for button in &*buttons.borrow_mut() {
-							button.set_label(icon);
-						}
+						});
 					}
 				}
 			}
 		));
 
-		Self { last_icon, buttons }
+		Self { state }
 	}
 }
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
-		self.buttons.borrow_mut().push(main.darkman.clone());
-		if let Some(icon) = &*self.last_icon.borrow() {
-			main.darkman.set_label(icon);
-		}
+		self.state
+			.bind_property("text", &main.darkman, "label")
+			.sync_create()
+			.build();
 		main.darkman.connect_clicked(|_| {
 			match Command::new("darkman")
 				.arg("toggle")
@@ -94,10 +90,5 @@ impl super::Module for Module {
 		});
 	}
 
-	fn remove_monitor(&self, main: &MainWindow) {
-		let mut buttons = self.buttons.borrow_mut();
-		if let Some(index) = buttons.iter().position(|b| *b == main.darkman) {
-			buttons.swap_remove(index);
-		}
-	}
+	fn remove_monitor(&self, _main: &MainWindow) {}
 }
