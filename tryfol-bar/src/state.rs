@@ -35,7 +35,27 @@ macro_rules! state {
 
 			#[glib::object_subclass]
 			impl ObjectSubclass for $name {
-				const NAME: &'static str = concat!("Tryfol", stringify!($name));
+				const NAME: &'static str = {
+					const RAW: &[u8] = concat!(module_path!(), "_", stringify!($name)).as_bytes();
+					const LEN: usize = RAW.len();
+					const BUF: [u8; LEN] = {
+						let mut out = [b'_'; LEN];
+						let mut i = 0;
+						while i < LEN {
+							let b = RAW[i];
+							// Keep valid GType characters; replace ':' and anything else with '_'
+							if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' {
+								out[i] = b;
+							}
+							i += 1;
+						}
+						out
+					};
+					match std::str::from_utf8(&BUF) {
+						Ok(s) => s,
+						Err(_) => unreachable!(),
+					}
+				};
 				type Type = super::$name;
 				type ParentType = Object;
 			}
