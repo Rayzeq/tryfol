@@ -1,57 +1,47 @@
 macro_rules! state {
 	($name:ident, $($(#[$($attr:ident),*])? $prop:ident : $type:ty),*) => {
-		mod __inner {
-			use std::default::Default;
+		::gtk4::glib::wrapper! {
+			pub struct $name(ObjectSubclass<__imp::$name>);
+		}
+
+		impl $name {
+			pub fn new() -> Self {
+				::gtk4::glib::Object::builder().build()
+			}
+		}
+
+		impl ::std::default::Default for $name {
+			fn default() -> Self {
+				Self::new()
+			}
+		}
+
+		#[doc(hidden)]
+		mod __imp {
 			use gtk4::{
-				glib::{self, Object},
+				glib::{self, Object, Properties},
+				subclass::prelude::*,
+				prelude::ObjectExt,
 			};
 
 			use super::*;
 
-			glib::wrapper! {
-				pub struct $name(ObjectSubclass<imp::$name>);
+			#[derive(Properties, Default)]
+			#[properties(wrapper_type = super::$name)]
+			#[expect(missing_debug_implementations, reason = "this is a private type")]
+			pub struct $name {
+				$(#[property(get, set $(, $($attr),*)?)] pub $prop: $type),*
 			}
 
-			impl $name {
-				pub fn new() -> Self {
-					Object::builder().build()
-				}
+			#[glib::object_subclass]
+			impl ObjectSubclass for $name {
+				const NAME: &'static str = concat!("Tryfol", stringify!($name));
+				type Type = super::$name;
+				type ParentType = Object;
 			}
 
-			impl Default for $name {
-				fn default() -> Self {
-					Self::new()
-				}
-			}
-
-			#[doc(hidden)]
-			mod imp {
-				use gtk4::{
-					glib::{self, Object, Properties},
-					subclass::prelude::*,
-				};
-
-				use super::*;
-
-				#[derive(Properties, Default)]
-				#[properties(wrapper_type = super::$name)]
-				#[expect(missing_debug_implementations, reason = "this is a private type")]
-				pub struct $name {
-					$(#[property(get, set $(, $($attr),*)?)] pub $prop: $type),*
-				}
-
-				#[glib::object_subclass]
-				impl ObjectSubclass for $name {
-					const NAME: &'static str = concat!("Tryfol", stringify!($name));
-					type Type = super::$name;
-					type ParentType = Object;
-				}
-
-				#[glib::derived_properties]
-				impl ObjectImpl for $name {}
-			}
+			#[glib::derived_properties]
+			impl ObjectImpl for $name {}
 		}
-
-		use __inner::$name;
 	};
 }
