@@ -205,22 +205,26 @@ impl super::Module for Module {
 			);
 		} else {
 			let signal_id = Rc::new(Cell::new(None));
-			let devices = Rc::clone(&self.devices);
-			let labels = Rc::clone(&self.labels);
-			let label = main.brightness.clone();
-			let controller = main.brightness_scroll_controller.clone();
 			let id = monitor.connect_connector_notify(clone!(
+				#[weak(rename_to = devices)]
+				self.devices,
+				#[weak(rename_to = labels)]
+				self.labels,
+				#[weak(rename_to = label)]
+				main.brightness,
+				#[weak(rename_to = controller)]
+				main.brightness_scroll_controller,
 				#[strong]
 				signal_id,
 				move |monitor| {
-					if let Some(monitor) = monitor.connector() {
-						finish_init(&devices, &labels, &label, &controller, monitor);
+					if let Some(name) = monitor.connector() {
+						finish_init(&devices, &labels, &label, &controller, name);
+						if let Some(id) = signal_id.take() {
+							monitor.disconnect(id);
+						}
 					} else {
 						// this really shouldn't happen, so we use this text as an error
 						label.set_text("󰖙  UNKN");
-					}
-					if let Some(id) = signal_id.take() {
-						monitor.disconnect(id);
 					}
 				}
 			));
