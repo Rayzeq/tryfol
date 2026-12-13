@@ -23,7 +23,7 @@ log.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tokio-udev.workspace = true
 zbus = { workspace = true, features = ["proxy", "object-manager"] }
-zbus_systemd = { workspace = true, features = ["zbus-async-tokio", "login1"] }
+zbus_systemd = { workspace = true, features = ["login1"] }
 
 grass = "0.13.2"
 gtk4 = { version = "0.11.5", features = ["v4_24"] }
