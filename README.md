@@ -10,7 +10,6 @@ A custom Wayland bar written in Rust + GTK4.
 - Dbusmenu ([Potentially useful resource](https://codeberg.org/janetski/statusnotifier-systray-gtk4/src/branch/main))
   - Use custom widgets to reduce usage of `Rc<Mutex<...>>`
   - Test with: Discord, blueman, heroic, nm-applet
-- Audio (PipeWire)
 - Network (Netlink)
 - "`things.rs`"
 
@@ -22,7 +21,6 @@ A custom Wayland bar written in Rust + GTK4.
   - If possible, enable bluetooth when trying to connect device (is it possible to list unconnected devices when bluetooth is disabled ?) and disable bluetooth when last device is disconnected
 - Full network control (to replace `nm-applet`)
 - Bluetooth: deterministically sort items
-- Workspaces: show icons of contained windows ? (i.e one small dot per window in the workspace)
 - Restructure `tryfol` as a workspace => custom ipc
   - `tryfol-...`: crates for modules in `backend/*` that need to be shared between other crates
   - `tryfol-bar`: the bar itself
@@ -35,7 +33,6 @@ A custom Wayland bar written in Rust + GTK4.
     - Playerctl replacement (so the "current player" is consistent across keybinds and the bar)
 - Show USB devices battery if available (logitech mouse)
 - Use a consistent method of displaying errors (all with `Debug`)
-- Replace all Infaillible with !
 - Network: add ping with router and with internet
 - Network: if ping with the routeur exceed a thresold, disconnect and reconnect (in Daemon)
 - Network: connection notifications like nm-applet
@@ -43,6 +40,9 @@ A custom Wayland bar written in Rust + GTK4.
 - Integration with upower ?
 - Mpris: icons using DesktopEntry
 - Mpris: scrolling text (https://github.com/Aylur/astal/pull/291/changes)
+- Revealers don't look good when animating (compare with quickshell)
+- See https://docs.gtk.org/gtk4/migrating-4to5.html just to check once everything is done
+- Audit (with valgrind ?) to find potential reference loops causing leaks
 
 ## Other known issues
 
