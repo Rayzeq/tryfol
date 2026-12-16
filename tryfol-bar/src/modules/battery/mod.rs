@@ -154,16 +154,15 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 		UPowerState::Unknown => ("?", "", None),
 	};
 
-	state.main_classes().clear();
-	state.main_classes().push(class.into());
+	let mut classes = StrV::new();
+	classes.push(class.into());
 	let warn_level = battery.warning_level().await?;
 	match warn_level {
-		WarningLevel::Low => state.main_classes().push("warning".into()),
-		WarningLevel::Critical => state.main_classes().push("critical".into()),
+		WarningLevel::Low => classes.push("warning".into()),
+		WarningLevel::Critical => classes.push("critical".into()),
 		_ => (),
 	}
-	// we need to send the event manually because we never call set_main_classes
-	state.notify_main_classes();
+	state.set_main_classes(classes);
 
 	state.set_main_text(format!("{icon}  {charge:.0}%"));
 
