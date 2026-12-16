@@ -9,14 +9,14 @@ use gtk4::{self as gtk, gdk::Monitor, glib::clone};
 use log::error;
 use tokio::sync::OnceCell;
 
-use crate::{
-	MainWindow,
-	modules::{battery::upower::DeviceWarningLevel, system_bus},
-};
+use crate::{MainWindow, modules::system_bus};
 
 mod upower;
 
-use upower::{DeviceProxy, DeviceState};
+use upower::{
+	DeviceProxy,
+	device::{State as UPowerState, WarningLevel},
+};
 
 static BATTERY_PATH: &str = "/org/freedesktop/UPower/devices/battery_BAT0";
 static BATTERY: OnceCell<DeviceProxy> = OnceCell::const_new();
@@ -137,8 +137,8 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 
 	let charge = battery.percentage().await?;
 	let (icon, class, time) = match battery.state().await? {
-		DeviceState::Charging => ("󰂄", "charging", Some(battery.time_to_full().await?)),
-		DeviceState::Discharging => {
+		UPowerState::Charging => ("󰂄", "charging", Some(battery.time_to_full().await?)),
+		UPowerState::Discharging => {
 			#[allow(
 				clippy::cast_possible_truncation,
 				clippy::cast_sign_loss,
@@ -148,18 +148,18 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 				[(charge / 10.).round() as usize];
 			(icon, "discharging", Some(battery.time_to_empty().await?))
 		}
-		DeviceState::Empty => ("󰂃", "empty", None),
-		DeviceState::FullyCharged => ("", "full", None),
-		DeviceState::PendingCharge | DeviceState::PendingDischarge => ("", "pending", None),
-		DeviceState::Unknown => ("?", "", None),
+		UPowerState::Empty => ("󰂃", "empty", None),
+		UPowerState::FullyCharged => ("", "full", None),
+		UPowerState::PendingCharge | UPowerState::PendingDischarge => ("", "pending", None),
+		UPowerState::Unknown => ("?", "", None),
 	};
 
 	state.main_classes().clear();
 	state.main_classes().push(class.into());
 	let warn_level = battery.warning_level().await?;
 	match warn_level {
-		DeviceWarningLevel::Low => state.main_classes().push("warning".into()),
-		DeviceWarningLevel::Critical => state.main_classes().push("critical".into()),
+		WarningLevel::Low => state.main_classes().push("warning".into()),
+		WarningLevel::Critical => state.main_classes().push("critical".into()),
 		_ => (),
 	}
 	// we need to send the event manually because we never call set_main_classes

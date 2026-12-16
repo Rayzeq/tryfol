@@ -3,101 +3,104 @@
 	reason = "this is a generic UPower proxy, I'm not using everything available"
 )]
 
-use serde::Deserialize;
-use serde_repr::Deserialize_repr;
-use zbus::{Result, Type, proxy};
+use zbus::{Result, proxy};
 
-#[derive(Deserialize_repr, Type)]
-#[repr(u32)]
-pub enum DeviceType {
-	Unknown = 0,
-	LinePower = 1,
-	Battery = 2,
-	Ups = 3,
-	Monitor = 4,
-	Mouse = 5,
-	Keyboard = 6,
-	Pda = 7,
-	Phone = 8,
-	MediaPlayer = 9,
-	Tablet = 10,
-	Computer = 11,
-	GamingInput = 12,
-	Pen = 13,
-	Touchpad = 14,
-	Modem = 15,
-	Network = 16,
-	Headset = 17,
-	Speakers = 18,
-	Headphones = 19,
-	Video = 20,
-	OtherAudio = 21,
-	RemoteControl = 22,
-	Printer = 23,
-	Scanner = 24,
-	Camera = 25,
-	Wearable = 26,
-	Toy = 27,
-	BluetoothGeneric = 28,
-}
+pub mod device {
+	use serde::Deserialize;
+	use serde_repr::Deserialize_repr;
 
-#[derive(Deserialize_repr, Type)]
-#[repr(u32)]
-pub enum DeviceState {
-	Unknown = 0,
-	Charging = 1,
-	Discharging = 2,
-	Empty = 3,
-	FullyCharged = 4,
-	PendingCharge = 5,
-	PendingDischarge = 6,
-}
+	#[derive(Deserialize_repr, zbus::Type)]
+	#[repr(u32)]
+	pub enum Type {
+		Unknown = 0,
+		LinePower = 1,
+		Battery = 2,
+		Ups = 3,
+		Monitor = 4,
+		Mouse = 5,
+		Keyboard = 6,
+		Pda = 7,
+		Phone = 8,
+		MediaPlayer = 9,
+		Tablet = 10,
+		Computer = 11,
+		GamingInput = 12,
+		Pen = 13,
+		Touchpad = 14,
+		Modem = 15,
+		Network = 16,
+		Headset = 17,
+		Speakers = 18,
+		Headphones = 19,
+		Video = 20,
+		OtherAudio = 21,
+		RemoteControl = 22,
+		Printer = 23,
+		Scanner = 24,
+		Camera = 25,
+		Wearable = 26,
+		Toy = 27,
+		BluetoothGeneric = 28,
+	}
 
-#[derive(Deserialize_repr, Type)]
-#[repr(u32)]
-pub enum DeviceTechnology {
-	Unknown = 0,
-	LithiumIon = 1,
-	LithiumPolymer = 2,
-	LithiumIronPhosphate = 3,
-	LeadAcid = 4,
-	NickelCadmium = 5,
-	NickelMetalHydride = 6,
-}
+	#[derive(Deserialize_repr, zbus::Type)]
+	#[repr(u32)]
+	pub enum State {
+		Unknown = 0,
+		Charging = 1,
+		Discharging = 2,
+		Empty = 3,
+		FullyCharged = 4,
+		PendingCharge = 5,
+		PendingDischarge = 6,
+	}
 
-#[derive(Deserialize_repr, Type)]
-#[repr(u32)]
-pub enum DeviceWarningLevel {
-	Unknown = 0,
-	None = 1,
-	/// Only for UPSes
-	Discharging = 2,
-	Low = 3,
-	Critical = 4,
-	Action = 5,
-}
+	#[derive(Deserialize_repr, zbus::Type)]
+	#[repr(u32)]
+	pub enum Technology {
+		Unknown = 0,
+		LithiumIon = 1,
+		LithiumPolymer = 2,
+		LithiumIronPhosphate = 3,
+		LeadAcid = 4,
+		NickelCadmium = 5,
+		NickelMetalHydride = 6,
+	}
 
-#[derive(Deserialize_repr, Type)]
-#[repr(u32)]
-pub enum DeviceBatteryLevel {
-	Unknown = 0,
-	/// The battery does not use a coarse level of battery reporting
-	None = 1,
-	Low = 3,
-	Critical = 4,
-	Normal = 6,
-	High = 7,
-	Full = 8,
-}
+	#[derive(Deserialize_repr, zbus::Type)]
+	#[repr(u32)]
+	pub enum WarningLevel {
+		Unknown = 0,
+		None = 1,
+		/// Only for UPSes
+		Discharging = 2,
+		Low = 3,
+		Critical = 4,
+		Action = 5,
+	}
 
-#[derive(Deserialize, Type)]
-pub enum DeviceCapacityLevel {
-	Unknown,
-	Critical,
-	Low,
-	Normal,
-	High,
-	Full,
+	#[derive(Deserialize_repr, zbus::Type)]
+	#[repr(u32)]
+	pub enum BatteryLevel {
+		Unknown = 0,
+		/// The battery does not use a coarse level of battery reporting
+		None = 1,
+		Low = 3,
+		Critical = 4,
+		Normal = 6,
+		High = 7,
+		Full = 8,
+	}
+
+	#[derive(Deserialize, zbus::Type)]
+	pub enum CapacityLevel {
+		Unknown,
+		Critical,
+		Low,
+		Normal,
+		High,
+		Full,
+	}
 }
 
 #[proxy(
@@ -148,7 +151,7 @@ pub trait Device {
 	///
 	/// If the value is set to "Battery", you will need to verify that the property [`Self::power_supply()`] has the value `true` before considering it as a laptop battery. Otherwise it will likely be the battery for a device of an unknown type.
 	#[zbus(property)]
-	fn r#type(&self) -> Result<DeviceType>;
+	fn r#type(&self) -> Result<device::Type>;
 
 	/// If the power device is used to supply the system. This would be set `true` for laptop batteries and UPS devices, but set `false` for wireless mice or PDAs.
 	#[zbus(property)]
@@ -252,7 +255,7 @@ pub trait Device {
 
 	/// State property
 	#[zbus(property)]
-	fn state(&self) -> Result<DeviceState>;
+	fn state(&self) -> Result<device::State>;
 
 	/// If the power source is rechargeable.
 	///  
@@ -273,17 +276,17 @@ pub trait Device {
 	///  
 	/// This property is only valid if the property [`Self::r#type()`] has the value [`DeviceType::Battery`].
 	#[zbus(property)]
-	fn technology(&self) -> Result<DeviceTechnology>;
+	fn technology(&self) -> Result<device::Technology>;
 
 	/// Warning level of the battery.
 	#[zbus(property)]
-	fn warning_level(&self) -> Result<DeviceWarningLevel>;
+	fn warning_level(&self) -> Result<device::WarningLevel>;
 
 	/// The level of the battery for devices which do not report a percentage but rather a coarse battery level.
 	///
 	/// If the value is [`DeviceBatteryLevel::None`], then the device does not support coarse battery reporting, and the percentage should be used instead.
 	#[zbus(property)]
-	fn battery_level(&self) -> Result<DeviceBatteryLevel>;
+	fn battery_level(&self) -> Result<device::BatteryLevel>;
 
 	/// An icon name, following the Icon Naming Specification.
 	///
