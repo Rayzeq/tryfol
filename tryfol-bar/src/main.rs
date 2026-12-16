@@ -82,6 +82,7 @@ fn run_ui(app: &Application) {
 			Box::new(modules::Audio::new()),
 			Box::new(modules::Darkman::new()),
 			Box::new(modules::Brightness::new()),
+			Box::new(modules::Battery::new()),
 		],
 	}));
 	for monitor in monitors.iter::<Monitor>() {
@@ -130,7 +131,6 @@ fn create_window(app: &Application, monitor: &Monitor, modules: &[Box<dyn Module
 		bluetooth::init(&main);
 		network::init(&main);
 		psutil::Modules::init(&main);
-		power::init(&main);
 		IS_FIRST.store(false, Ordering::Relaxed);
 	}
 

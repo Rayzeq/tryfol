@@ -6,16 +6,17 @@ use zbus::Connection;
 use crate::MainWindow;
 
 mod audio;
+mod battery;
 mod brightness;
 mod clock;
 mod darkman;
 mod hyprland;
 pub mod mpris;
-pub mod power;
 pub mod psutil;
 pub mod systray;
 
 pub use audio::Module as Audio;
+pub use battery::Module as Battery;
 pub use brightness::Module as Brightness;
 pub use clock::Module as Clock;
 pub use darkman::Module as Darkman;

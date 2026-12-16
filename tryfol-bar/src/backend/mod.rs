@@ -1,4 +1,3 @@
-pub mod battery;
 pub mod dbusmenu;
 pub mod mpris;
 pub mod rfkill;
