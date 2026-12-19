@@ -3,7 +3,9 @@
 	reason = "this is a generic UPower proxy, I'm not using everything available"
 )]
 
-use zbus::{Result, proxy};
+use std::collections::HashMap;
+
+use zbus::{OwnedVariant, Result, proxy};
 
 pub mod device {
 	use serde::Deserialize;
@@ -93,6 +95,7 @@ pub mod device {
 	}
 
 	#[derive(Deserialize, zbus::Type)]
+	#[zbus(signature = "s")]
 	pub enum CapacityLevel {
 		Unknown,
 		Critical,
@@ -344,4 +347,98 @@ pub trait Device {
 	)]
 	#[zbus(property)]
 	fn capacity_level(&self) -> Result<String>;
+}
+
+pub mod power_profiles {
+	use serde::Deserialize;
+
+	#[derive(Deserialize, zbus::Type)]
+	#[zbus(signature = "s")]
+	#[serde(rename_all = "kebab-case")]
+	pub enum PerformanceDegradationReason {
+		/// Performance is not degraded.
+		#[serde(rename = "")]
+		None,
+		/// The computer is sitting on the user's lap.
+		LapDetected,
+		/// The computer is close to overheating.
+		HighOperatingTemperature,
+		#[serde(other)]
+		Unknown,
+	}
+}
+
+#[proxy(
+	interface = "org.freedesktop.UPower.PowerProfiles",
+	default_service = "org.freedesktop.UPower.PowerProfiles",
+	default_path = "/org/freedesktop/UPower/PowerProfiles"
+)]
+pub trait PowerProfiles {
+	/// This forces the passed profile (either 'power-saver' or 'performance') to be activated until either the caller quits, [`Self::release_profile`] is called, or the [`Self::active_profile`] is changed by the user.
+	///
+	/// This should be used programmatically by OS components when, eg. high- performance workloads are started with the "performance" profile, or battery will soon be critically low with the "power-saver" profile.
+	///
+	/// When conflicting profiles are requested to be held, the 'power-saver' profile will be activated in preference to the 'performance' profile.
+	///
+	/// Those holds will be automatically cancelled if the user manually switches to another profile, and the [`Self::profile_released`] signal will be emitted.
+	fn hold_profile(&self, profile: &str, reason: &str, application_id: &str) -> Result<u32>;
+
+	/// This removes the hold that was set on a profile.
+	fn release_profile(&self, cookie: u32) -> Result<()>;
+
+	/// This signal will be emitted if the profile is released because the [`Self::active_profile`] was manually changed.
+	///
+	/// The signal will only be emitted to the process that originally called [`Self::hold_profile`].
+	#[zbus(signal)]
+	fn profile_released(&self, cookie: u32) -> Result<()>;
+
+	/// The type of the currently active profile.
+	///
+	/// It might change automatically if a profile is held, using the [`Self::hold_profile`] function.
+	#[zbus(property)]
+	fn active_profile(&self) -> Result<String>;
+	#[zbus(property)]
+	fn set_active_profile(&self, value: &str) -> Result<()>;
+
+	#[deprecated(
+		since = "0.1.0",
+		note = "This property is deprecated, and unused since version 0.9."
+	)]
+	#[zbus(property)]
+	fn performance_inhibited(&self) -> Result<String>;
+
+	/// This will be set if the performance power profile is running in degraded mode, with the value being used to identify the reason for that degradation.
+	#[zbus(property)]
+	fn performance_degraded(&self) -> Result<power_profiles::PerformanceDegradationReason>;
+
+	/// An array of key-pair values representing each profile.
+	///
+	/// The key named `Driver` identifies the power-profiles-daemon backend code used to implement the profile.
+	///
+	/// The key named `Profile` will be one of:
+	/// - `power-saver` (battery saving profile)
+	/// - `balanced` (the default profile)
+	/// - `performance` (a profile that does not care about noise or battery consumption)
+	///
+	/// Only one of each type of profile will be listed, with the daemon choosing the more appropriate "driver" for each profile type.
+	///
+	/// This list is guaranteed to be sorted in the same order that the profiles are listed above.
+	#[zbus(property)]
+	fn profiles(&self) -> Result<Vec<HashMap<String, OwnedVariant>>>;
+
+	/// An array of strings listing each one of the "actions" implemented in the running daemon.
+	///
+	/// This is used by API users to figure out whether particular functionality is available in a version of the daemon.
+	#[zbus(property)]
+	fn actions(&self) -> Result<Vec<String>>;
+
+	/// A list of dictionaries representing the current profile holds.
+	///
+	/// The keys in the dict are `ApplicationId`, `Profile` and `Reason`, and correspond to the `application_id`, `profile` and `reason` arguments passed to [`Self::hold_profile`].
+	#[zbus(property)]
+	fn active_profile_holds(&self) -> Result<Vec<HashMap<String, OwnedVariant>>>;
+
+	/// The version of the power-profiles-daemon software.
+	#[zbus(property)]
+	fn version(&self) -> Result<String>;
 }

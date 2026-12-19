@@ -9,7 +9,13 @@ use gtk4::{self as gtk, gdk::Monitor, glib::clone};
 use log::error;
 use tokio::sync::OnceCell;
 
-use crate::{MainWindow, modules::system_bus};
+use crate::{
+	MainWindow,
+	modules::{
+		battery::upower::{PowerProfilesProxy, power_profiles::PerformanceDegradationReason},
+		system_bus,
+	},
+};
 
 mod upower;
 
@@ -18,11 +24,13 @@ use upower::{
 	device::{State as UPowerState, WarningLevel},
 };
 
-static BATTERY_PATH: &str = "/org/freedesktop/UPower/devices/battery_BAT0";
 static BATTERY: OnceCell<DeviceProxy> = OnceCell::const_new();
+static POWER_PROFILES: OnceCell<PowerProfilesProxy> = OnceCell::const_new();
 
 state! {
 	State,
+	warn_visible: Cell<bool>,
+	warn_tooltip: RefCell<String>,
 	main_text: RefCell<String>,
 	main_classes: RefCell<StrV>,
 	time_text: RefCell<String>,
@@ -57,12 +65,19 @@ impl Module {
 			state,
 			async move {
 				update(&state).await;
-				if let Some(battery) = battery().await {
+				update_warn(&state).await;
+				if let Some(battery) = battery().await
+					&& let Some(power_profiles) = power_profiles().await
+				{
 					let mut state_events = battery.receive_state_changed().await.fuse();
 					let mut time_to_empty_events =
 						battery.receive_time_to_empty_changed().await.fuse();
 					let mut time_to_full_events =
 						battery.receive_time_to_full_changed().await.fuse();
+					let mut performance_degraded_events = power_profiles
+						.receive_performance_degraded_changed()
+						.await
+						.fuse();
 
 					// this will lead to extra (and useless) updates, but i guess
 					// it should be ok
@@ -71,6 +86,7 @@ impl Module {
 							_ = state_events.next() => update(&state).await,
 							_ = time_to_empty_events.next() => update(&state).await,
 							_ = time_to_full_events.next() => update(&state).await,
+							_ = performance_degraded_events.next() => update_warn(&state).await,
 						}
 					}
 				}
@@ -83,6 +99,14 @@ impl Module {
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
+		self.state
+			.bind_property("warn-visible", &main.power_warning, "visible")
+			.sync_create()
+			.build();
+		self.state
+			.bind_property("warn-tooltip", &main.power_warning, "tooltip-text")
+			.sync_create()
+			.build();
 		self.state
 			.bind_property("main-text", &main.battery_percentage, "label")
 			.sync_create()
@@ -113,12 +137,26 @@ impl super::Module for Module {
 async fn battery() -> Option<&'static DeviceProxy<'static>> {
 	let bus = system_bus().await?;
 	match BATTERY
-		.get_or_try_init(|| DeviceProxy::new(bus, BATTERY_PATH))
+		.get_or_try_init(|| DeviceProxy::new(bus, "/org/freedesktop/UPower/devices/battery_BAT0"))
 		.await
 	{
 		Ok(x) => Some(x),
 		Err(e) => {
 			error!("Couldn't get UPower battery: {e:?}");
+			None
+		}
+	}
+}
+
+async fn power_profiles() -> Option<&'static PowerProfilesProxy<'static>> {
+	let bus = system_bus().await?;
+	match POWER_PROFILES
+		.get_or_try_init(|| PowerProfilesProxy::new(bus))
+		.await
+	{
+		Ok(x) => Some(x),
+		Err(e) => {
+			error!("Couldn't get UPower profiles: {e:?}");
 			None
 		}
 	}
@@ -184,4 +222,26 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 	}
 
 	Ok(())
+}
+
+async fn update_warn(state: &State) {
+	let Some(power_profiles) = power_profiles().await else {
+		return;
+	};
+
+	let text = match power_profiles.performance_degraded().await {
+		Ok(PerformanceDegradationReason::None) => {
+			state.set_warn_visible(false);
+			return;
+		}
+		Ok(PerformanceDegradationReason::LapDetected) => "Lap detected",
+		Ok(PerformanceDegradationReason::HighOperatingTemperature) => "High temperature",
+		Ok(PerformanceDegradationReason::Unknown) => "Unknown (fix code !)",
+		Err(e) => {
+			error!("Error while getting performance degradation reason: {e:?}");
+			return;
+		}
+	};
+	state.set_warn_visible(true);
+	state.set_warn_tooltip(text);
 }

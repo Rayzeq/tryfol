@@ -186,6 +186,12 @@ ApplicationWindow #root {
 				Box #battery .left {
 					@controller EventControllerMotion {}
 
+					Label #power_warning {
+						visible: false
+						label: " "
+						has_tooltip: true
+					}
+
 					Label #battery_percentage {}
 
 					Revealer {
