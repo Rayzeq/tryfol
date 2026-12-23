@@ -316,11 +316,13 @@ popover,
 #power {
 	color: $color9;
 
-	.warning {
+	.warning,
+	.unknown {
 		color: orange;
 	}
 
-	.critical {
+	.critical,
+	.error {
 		color: red;
 	}
 

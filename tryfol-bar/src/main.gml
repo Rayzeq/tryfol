@@ -184,24 +184,27 @@ ApplicationWindow #root {
 
 			Box #power .module {
 				Box #battery .left {
-					@controller EventControllerMotion {}
+					// main battery (need sub-box for the controller)
+					Box {
+						@controller EventControllerMotion {}
 
-					Label #power_warning {
-						visible: false
-						label: " "
-						has_tooltip: true
-					}
+						Label #power_warning {
+							visible: false
+							label: " "
+							has_tooltip: true
+						}
 
-					Label #battery_percentage {}
+						Label #battery_percentage {}
 
-					Revealer {
-						transition_type: RevealerTransitionType::SlideLeft
-						transition_duration: 500
-						reveal_child <- @EventControllerMotion.contains_pointer
+						Revealer {
+							transition_type: RevealerTransitionType::SlideLeft
+							transition_duration: 500
+							reveal_child <- @EventControllerMotion.contains_pointer
 
-						@child Box {
-							Label #battery_time_to .right {}
-							Label #battery_health .right {}
+							@child Box {
+								Label #battery_time_to .right {}
+								Label #battery_health .right {}
+							}
 						}
 					}
 				}

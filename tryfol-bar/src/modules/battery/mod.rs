@@ -1,27 +1,29 @@
-use std::cell::{Cell, RefCell};
+use std::{
+	cell::{Cell, RefCell},
+	collections::HashMap,
+	rc::Rc,
+};
 
 use futures::{StreamExt, select};
-use gtk::{
-	glib::{self, ControlFlow, StrV},
+use gtk4::{
+	Box, Label,
+	gdk::Monitor,
+	glib::{self, ControlFlow, StrV, clone},
 	prelude::*,
 };
-use gtk4::{self as gtk, gdk::Monitor, glib::clone};
 use log::error;
 use tokio::sync::OnceCell;
 
-use crate::{
-	MainWindow,
-	modules::{
-		battery::upower::{PowerProfilesProxy, power_profiles::PerformanceDegradationReason},
-		system_bus,
-	},
-};
+use super::system_bus;
+use crate::MainWindow;
 
+mod logitech;
 mod upower;
 
 use upower::{
-	DeviceProxy,
+	DeviceProxy, PowerProfilesProxy,
 	device::{State as UPowerState, WarningLevel},
+	power_profiles::PerformanceDegradationReason,
 };
 
 static BATTERY: OnceCell<DeviceProxy> = OnceCell::const_new();
@@ -40,6 +42,13 @@ state! {
 
 pub struct Module {
 	state: State,
+	logitech: Rc<RefCell<LogitechState>>,
+}
+
+#[derive(Default)]
+struct LogitechState {
+	devices: HashMap<logitech::Id, logitech::Device>,
+	monitors: HashMap<Box, HashMap<logitech::Id, Label>>,
 }
 
 impl Module {
@@ -93,7 +102,10 @@ impl Module {
 			}
 		));
 
-		Self { state }
+		let logitech: Rc<RefCell<LogitechState>> = Rc::default();
+		glib::spawn_future_local(logitech::watch(Rc::clone(&logitech)));
+
+		Self { state, logitech }
 	}
 }
 
@@ -127,10 +139,18 @@ impl super::Module for Module {
 			.bind_property("health-text", &main.battery_health, "label")
 			.sync_create()
 			.build();
+
+		let mut logitech = self.logitech.borrow_mut();
+		let devices = logitech
+			.devices
+			.iter()
+			.map(|(id, device)| (id.clone(), logitech::widget_for_device(device)))
+			.collect();
+		logitech.monitors.insert(main.battery.clone(), devices);
 	}
 
-	fn remove_monitor(&self, _main: &MainWindow) {
-		todo!()
+	fn remove_monitor(&self, main: &MainWindow) {
+		self.logitech.borrow_mut().monitors.remove(&main.battery);
 	}
 }
 
@@ -176,16 +196,11 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 	let charge = battery.percentage().await?;
 	let (icon, class, time) = match battery.state().await? {
 		UPowerState::Charging => ("󰂄", "charging", Some(battery.time_to_full().await?)),
-		UPowerState::Discharging => {
-			#[allow(
-				clippy::cast_possible_truncation,
-				clippy::cast_sign_loss,
-				reason = "value is between 0 and 10"
-			)]
-			let icon = ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-				[(charge / 10.).round() as usize];
-			(icon, "discharging", Some(battery.time_to_empty().await?))
-		}
+		UPowerState::Discharging => (
+			battery_level_icon(charge),
+			"discharging",
+			Some(battery.time_to_empty().await?),
+		),
 		UPowerState::Empty => ("󰂃", "empty", None),
 		UPowerState::FullyCharged => ("", "full", None),
 		UPowerState::PendingCharge | UPowerState::PendingDischarge => ("", "pending", None),
@@ -222,6 +237,16 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 	}
 
 	Ok(())
+}
+
+fn battery_level_icon(charge: f64) -> &'static str {
+	#[allow(
+		clippy::cast_possible_truncation,
+		clippy::cast_sign_loss,
+		reason = "value is between 0 and 10"
+	)]
+	let index = (charge / 10.).round() as usize;
+	["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"][index]
 }
 
 async fn update_warn(state: &State) {

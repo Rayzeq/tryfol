@@ -20,6 +20,8 @@ jiff.workspace = true
 libpulse-binding = { workspace = true, features = ["pa_v15"] }
 libpulse-glib-binding = { workspace = true, features = ["pa_v15"] }
 log.workspace = true
+openlogi-core.workspace = true
+openlogi-hid.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tokio-udev.workspace = true
 zbus = { workspace = true, features = ["proxy", "object-manager"] }
