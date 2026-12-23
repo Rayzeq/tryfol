@@ -37,6 +37,7 @@ ApplicationWindow #root {
 					@child Label #mpris_label {
 						single_line_mode: true
 						ellipsize: EllipsizeMode::End
+						width_chars: 1
 					}
 				}
 
@@ -57,6 +58,7 @@ ApplicationWindow #root {
 				use_markup: true
 				single_line_mode: true
 				ellipsize: EllipsizeMode::End
+				width_chars: 1
 				has_tooltip: true
 			}
 
