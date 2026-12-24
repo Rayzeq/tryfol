@@ -22,6 +22,7 @@ libpulse-glib-binding = { workspace = true, features = ["pa_v15"] }
 log.workspace = true
 openlogi-core.workspace = true
 openlogi-hid.workspace = true
+psutil = { workspace = true, default-features = false, features = ["cpu", "memory", "sensors"] }
 tokio = { workspace = true, features = ["full"] }
 tokio-udev.workspace = true
 zbus = { workspace = true, features = ["proxy", "object-manager"] }
@@ -43,10 +44,3 @@ async-recursion = "1.1.1"
 serde_repr = "0.1.19"
 reqwest = "0.13.5"
 wl-nl80211 = "0.9.0"
-
-[dependencies.psutil]
-git = "https://github.com/Rayzeq/rust-psutil.git"
-branch = "cpu-freq"
-
-default-features = false
-features = ["cpu", "memory", "sensors"]

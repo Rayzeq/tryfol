@@ -292,11 +292,11 @@ popover,
 #memory {
 	color: $color7;
 
-	&.warning {
+	.warning {
 		color: orange;
 	}
 
-	&.critical {
+	.critical {
 		animation: blink-critical 500ms linear infinite alternate-reverse;
 	}
 }

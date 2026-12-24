@@ -2154,17 +2154,6 @@ dependencies = [
 
 [[package]]
 name = "nix"
-version = "0.24.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa52e972a9a719cecb6864fb88568781eb706bac2cd1d4f04a648542dbf78069"
-dependencies = [
- "bitflags 1.3.2",
- "cfg-if",
- "libc",
-]
-
-[[package]]
-name = "nix"
 version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "71e2746dc3a24dd78b3cfcb7be93368c6de9963d30f43a6a73998a9cf4b17b46"
@@ -2174,6 +2163,18 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "memoffset",
+]
+
+[[package]]
+name = "nix"
+version = "0.30.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "74523f3a35e05aba87a1d978330aef40f67b0304ac79c1c00b294c9830543db6"
+dependencies = [
+ "bitflags 2.13.2",
+ "cfg-if",
+ "cfg_aliases",
+ "libc",
 ]
 
 [[package]]
@@ -2738,16 +2739,16 @@ dependencies = [
 
 [[package]]
 name = "psutil"
-version = "3.3.0"
-source = "git+https://github.com/Rayzeq/rust-psutil.git?branch=cpu-freq#f0742ba4ef3a946afcec773beb3e3c213e31b868"
+version = "5.4.0"
+source = "git+https://github.com/Rayzeq/rust-psutil.git#50aec2804226bdb5e6fba954396f925ad8ac97c9"
 dependencies = [
  "cfg-if",
  "glob",
  "mach2",
- "nix 0.24.3",
+ "nix 0.30.1",
  "num_cpus",
  "once_cell",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

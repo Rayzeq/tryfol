@@ -35,7 +35,6 @@ A custom Wayland bar written in Rust + GTK4.
 - Network: add ping with router and with internet
 - Network: if ping with the routeur exceed a thresold, disconnect and reconnect (in Daemon)
 - Network: connection notifications like nm-applet
-- Cpu: make orange when 1 core is at 100%
 - Mpris: icons using DesktopEntry
 - Mpris: scrolling text (https://github.com/Aylur/astal/pull/291/changes)
 - Revealers don't look good when animating (compare with quickshell)

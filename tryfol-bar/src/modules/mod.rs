@@ -12,7 +12,7 @@ mod clock;
 mod darkman;
 mod hyprland;
 pub mod mpris;
-pub mod psutil;
+mod psutil;
 pub mod systray;
 
 pub use audio::Module as Audio;
@@ -21,6 +21,7 @@ pub use brightness::Module as Brightness;
 pub use clock::Module as Clock;
 pub use darkman::Module as Darkman;
 pub use hyprland::Module as Hyprland;
+pub use psutil::Module as Psutil;
 
 static SYSTEM_BUS: OnceCell<Connection> = OnceCell::const_new();
 
