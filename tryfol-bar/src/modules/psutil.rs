@@ -1,11 +1,9 @@
-use std::{
-	cell::{Cell, RefCell},
-	time::Duration,
-};
+use std::{rc::Rc, time::Duration};
 
 use gtk4::{
+	Label, Widget,
 	gdk::Monitor,
-	glib::{self, ControlFlow, StrV, clone},
+	glib::{self, ControlFlow, clone},
 	prelude::*,
 };
 use log::error;
@@ -15,33 +13,50 @@ use psutil::{
 	sensors::temperatures,
 };
 
-use crate::{FormatFixed, MainWindow};
+use crate::{
+	FormatFixed, MainWindow,
+	state::{Classes, Prop},
+};
 
-state! {
-	State,
-	temp_cpu: RefCell<String>,
-	temp_cpu_classes: RefCell<StrV>,
-	temp_disk: RefCell<String>,
-	temp_disk_classes: RefCell<StrV>,
-	ram_percent: RefCell<String>,
-	ram_percent_classes: RefCell<StrV>,
-	ram_absolute: RefCell<String>,
-	cache: RefCell<String>,
-	swap: RefCell<String>,
-	cpu: RefCell<String>,
-	cpu_classes: RefCell<StrV>,
-	cpu_frequency: RefCell<String>,
-	cpu_frequency_visible: Cell<bool>,
-	tooltip: RefCell<String>
+struct State {
+	temp_cpu: Prop<Label, str>,
+	temp_cpu_classes: Classes,
+	temp_disk: Prop<Label, str>,
+	temp_disk_classes: Classes,
+	ram_percent: Prop<Label, str>,
+	ram_percent_classes: Classes,
+	ram_absolute: Prop<Label, str>,
+	cache: Prop<Label, str>,
+	swap: Prop<Label, str>,
+	cpu: Prop<Label, str>,
+	cpu_classes: Classes,
+	cpu_frequency: Prop<Label, str>,
+	cpu_frequency_visible: Prop<Widget, bool>,
+	tooltip: Prop<Widget, str>,
 }
 
 pub struct Module {
-	state: State,
+	state: Rc<State>,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let state = State::new();
+		let state = Rc::new(State {
+			temp_cpu: Prop::default(),
+			temp_cpu_classes: Classes::default(),
+			temp_disk: Prop::default(),
+			temp_disk_classes: Classes::default(),
+			ram_percent: Prop::default(),
+			ram_percent_classes: Classes::default(),
+			ram_absolute: Prop::default(),
+			cache: Prop::default(),
+			swap: Prop::default(),
+			cpu: Prop::default(),
+			cpu_classes: Classes::default(),
+			cpu_frequency: Prop::default(),
+			cpu_frequency_visible: Prop::new(|w, visible| w.set_visible(*visible)),
+			tooltip: Prop::new(|w, markup| w.set_tooltip_markup(Some(markup))),
+		});
 
 		let mut collector = match CpuPercentCollector::new() {
 			Ok(x) => x,
@@ -69,62 +84,26 @@ impl Module {
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
+		self.state.temp_cpu.add(&main.temperatures_cpu);
 		self.state
-			.bind_property("temp-cpu", &main.temperatures_cpu, "label")
-			.sync_create()
-			.build();
+			.temp_cpu_classes
+			.add_widget(&main.temperatures_cpu);
+		self.state.temp_disk.add(&main.temperatures_disk);
 		self.state
-			.bind_property("temp-cpu-classes", &main.temperatures_cpu, "css_classes")
-			.sync_create()
-			.build();
+			.temp_disk_classes
+			.add_widget(&main.temperatures_disk);
+		self.state.ram_percent.add(&main.memory_percent);
 		self.state
-			.bind_property("temp-disk", &main.temperatures_disk, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("temp-disk-classes", &main.temperatures_disk, "css_classes")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("ram-percent", &main.memory_percent, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("ram-percent-classes", &main.memory_percent, "css_classes")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("ram-absolute", &main.memory_absolute, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("cache", &main.memory_cache, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("swap", &main.memory_swap, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("cpu", &main.cpu_percent, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("cpu-classes", &main.cpu_percent, "css_classes")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("cpu-frequency", &main.cpu_frequency, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("cpu-frequency-visible", &main.cpu_frequency, "visible")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("tooltip", &main.cpu, "tooltip-markup")
-			.sync_create()
-			.build();
+			.ram_percent_classes
+			.add_widget(&main.memory_percent);
+		self.state.ram_absolute.add(&main.memory_absolute);
+		self.state.cache.add(&main.memory_cache);
+		self.state.swap.add(&main.memory_swap);
+		self.state.cpu.add(&main.cpu_percent);
+		self.state.cpu_classes.add_widget(&main.cpu_percent);
+		self.state.cpu_frequency.add(&main.cpu_frequency);
+		self.state.cpu_frequency_visible.add(&main.cpu_frequency);
+		self.state.tooltip.add(&main.cpu);
 	}
 
 	fn remove_monitor(&self, _main: &MainWindow) {}
@@ -144,36 +123,39 @@ fn update_inner(state: &State, collector: &mut CpuPercentCollector) -> psutil::R
 		let temperature = temperature?;
 		match temperature.unit() {
 			"k10temp" => {
-				state.set_temp_cpu(format!("󰘚  {:.0}°C", temperature.current().celsius()));
+				state
+					.temp_cpu
+					.set(format!("󰘚  {:.0}°C", temperature.current().celsius()));
 
-				let mut classes = StrV::new();
 				if let Some(critical) = temperature.critical()
 					&& temperature.current().celsius() > critical.celsius()
 				{
-					classes.push("critical".into());
+					state.temp_cpu_classes.set(["critical"]);
 				} else if let Some(high) = temperature.high()
 					&& temperature.current().celsius() > high.celsius()
 				{
-					classes.push("high".into());
+					state.temp_cpu_classes.set(["high"]);
+				} else {
+					state.temp_disk_classes.set([]);
 				}
-				state.set_temp_cpu_classes(classes);
 				found |= 0b01;
 			}
 			"nvme" => {
-				state.set_temp_disk(format!("󰋊  {:.0}°C", temperature.current().celsius()));
+				state
+					.temp_disk
+					.set(format!("󰋊  {:.0}°C", temperature.current().celsius()));
 
-				let mut classes = StrV::new();
-				classes.push("right".into());
 				if let Some(critical) = temperature.critical()
 					&& temperature.current().celsius() > critical.celsius()
 				{
-					classes.push("critical".into());
+					state.temp_disk_classes.set(["critical"]);
 				} else if let Some(high) = temperature.high()
 					&& temperature.current().celsius() > high.celsius()
 				{
-					classes.push("high".into());
+					state.temp_disk_classes.set(["high"]);
+				} else {
+					state.temp_disk_classes.set([]);
 				}
-				state.set_temp_disk_classes(classes);
 				found |= 0b10;
 			}
 			_ => (),
@@ -194,40 +176,42 @@ fn update_inner(state: &State, collector: &mut CpuPercentCollector) -> psutil::R
 	let percent = absolute * 100 / vmem.total();
 	let swap = swap_mem.used();
 
-	state.set_ram_percent(format!("{percent}%"));
-	state.set_ram_absolute(format_bytes(absolute));
-	state.set_cache(format!("  {}", format_bytes(cache)));
-	state.set_swap(format!("󰋊  {}", format_bytes(swap)));
+	state.ram_percent.set(format!("{percent}%"));
+	state.ram_absolute.set(format_bytes(absolute));
+	state.cache.set(format!("  {}", format_bytes(cache)));
+	state.swap.set(format!("󰋊  {}", format_bytes(swap)));
 
 	if percent > 90 {
-		state.set_ram_percent_classes(StrV::from(["critical"]));
+		state.ram_percent_classes.set(["critical"]);
 	} else if percent > 70 {
-		state.set_ram_percent_classes(StrV::from(["warning"]));
+		state.ram_percent_classes.set(["warning"]);
 	} else {
-		state.set_ram_percent_classes(StrV::new());
+		state.ram_percent_classes.set([]);
 	}
 
 	// ====================== CPU ======================
 	let percentage = collector.cpu_percent()?;
 	let percpu_percents = collector.cpu_percent_percpu()?;
 
-	state.set_cpu(format!("󰻠  {percentage:.0}%"));
+	state.cpu.set(format!("󰻠  {percentage:.0}%"));
 	if percentage > 90. {
-		state.set_cpu_classes(StrV::from(["critical"]));
+		state.cpu_classes.set(["critical"]);
 	} else if percentage > 70. || percpu_percents.iter().any(|p| *p >= 95.0) {
-		state.set_cpu_classes(StrV::from(["warning"]));
+		state.cpu_classes.set(["warning"]);
 	} else {
-		state.set_cpu_classes(StrV::new());
+		state.cpu_classes.set([]);
 	}
 
 	if let Some(frequency) = cpu_freq()? {
-		state.set_cpu_frequency_visible(true);
-		state.set_cpu_frequency(format!(" @ {:.2}GHz", frequency.current() / 1000.));
+		state.cpu_frequency_visible.set(true);
+		state
+			.cpu_frequency
+			.set(format!(" @ {:.2}GHz", frequency.current() / 1000.));
 	} else {
-		state.set_cpu_frequency_visible(false);
+		state.cpu_frequency_visible.set(false);
 	}
 
-	state.set_tooltip(
+	state.tooltip.set(
 		percpu_percents
 			.into_iter()
 			.enumerate()

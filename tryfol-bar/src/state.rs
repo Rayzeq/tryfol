@@ -1,67 +1,146 @@
-macro_rules! state {
-	($name:ident, $($(#[$($attr:ident),*])? $prop:ident : $type:ty),*) => {
-		::gtk4::glib::wrapper! {
-			pub struct $name(ObjectSubclass<__imp::$name>);
-		}
+use std::{borrow::Borrow, cell::RefCell, collections::HashSet};
 
-		impl $name {
-			pub fn new() -> Self {
-				::gtk4::glib::Object::builder().build()
+use gtk4::{Button, Label, MenuButton, Widget, glib::WeakRef, prelude::*};
+
+struct Targets<W: IsA<Widget>>(RefCell<Vec<WeakRef<W>>>);
+
+impl<W: IsA<Widget>> Targets<W> {
+	fn push(&self, widget: &W) {
+		self.0.borrow_mut().push(widget.downgrade());
+	}
+
+	// returns strong refs, so no `RefCell` borrow is held
+	fn live(&self) -> Vec<W> {
+		let mut live = Vec::new();
+		self.0.borrow_mut().retain(|weak| {
+			weak.upgrade().is_some_and(|widget| {
+				live.push(widget);
+				true
+			})
+		});
+		live
+	}
+}
+
+// can't derive it because it would also require W: Default
+impl<W: IsA<Widget>> Default for Targets<W> {
+	fn default() -> Self {
+		Self(RefCell::default())
+	}
+}
+
+pub struct Prop<W, T>
+where
+	W: IsA<Widget>,
+	T: ?Sized + ToOwned,
+	T::Owned: Default,
+{
+	targets: Targets<W>,
+	value: RefCell<T::Owned>,
+	setter: fn(&W, &T),
+}
+
+impl<W, T> Prop<W, T>
+where
+	W: IsA<Widget>,
+	T: ?Sized + ToOwned,
+	T::Owned: Default + Borrow<T>,
+{
+	pub fn new(setter: fn(&W, &T)) -> Self {
+		Self {
+			targets: Targets::default(),
+			value: RefCell::default(),
+			setter,
+		}
+	}
+
+	pub fn add(&self, widget: &impl IsA<W>) {
+		let widget: &W = widget.upcast_ref();
+		self.targets.push(widget);
+		(self.setter)(widget, (*self.value.borrow()).borrow());
+	}
+
+	pub fn set(&self, value: T::Owned) {
+		for widget in self.targets.live() {
+			(self.setter)(&widget, value.borrow());
+		}
+		*self.value.borrow_mut() = value;
+	}
+}
+
+impl Default for Prop<Label, str> {
+	fn default() -> Self {
+		Self {
+			targets: Targets::default(),
+			value: RefCell::default(),
+			setter: Label::set_label,
+		}
+	}
+}
+
+impl Default for Prop<Button, str> {
+	fn default() -> Self {
+		Self {
+			targets: Targets::default(),
+			value: RefCell::default(),
+			setter: Button::set_label,
+		}
+	}
+}
+
+impl Default for Prop<MenuButton, str> {
+	fn default() -> Self {
+		Self {
+			targets: Targets::default(),
+			value: RefCell::default(),
+			setter: MenuButton::set_label,
+		}
+	}
+}
+
+/// A set of CSS classes owned by the code.
+///
+/// Classes it doesn't own (from the UI file, GTK itself, ...) are not touched.
+pub struct Classes<W: IsA<Widget> = Widget> {
+	targets: Targets<W>,
+	current: RefCell<HashSet<&'static str>>,
+}
+
+impl<W: IsA<Widget>> Default for Classes<W> {
+	fn default() -> Self {
+		Self {
+			targets: Targets::default(),
+			current: RefCell::default(),
+		}
+	}
+}
+
+impl<W: IsA<Widget>> Classes<W> {
+	pub fn add_widget(&self, widget: &impl IsA<W>) {
+		let widget: &W = widget.upcast_ref();
+		self.targets.push(widget);
+		let current = self.current.borrow();
+		for class in &*current {
+			widget.add_css_class(class);
+		}
+	}
+
+	pub fn set(&self, classes: impl IntoIterator<Item = &'static str>) {
+		let new: HashSet<_> = classes.into_iter().collect();
+		{
+			let old = &*self.current.borrow();
+			if *old == new {
+				return;
+			}
+			for widget in self.targets.live() {
+				for class in old.iter().filter(|c| !new.contains(**c)) {
+					widget.remove_css_class(class);
+				}
+				for class in &new {
+					widget.add_css_class(class);
+				}
 			}
 		}
-
-		impl ::std::default::Default for $name {
-			fn default() -> Self {
-				Self::new()
-			}
-		}
-
-		#[doc(hidden)]
-		mod __imp {
-			use gtk4::{
-				glib::{self, Object, Properties},
-				subclass::prelude::*,
-				prelude::ObjectExt,
-			};
-
-			use super::*;
-
-			#[derive(Properties, Default)]
-			#[properties(wrapper_type = super::$name)]
-			#[expect(missing_debug_implementations, reason = "this is a private type")]
-			pub struct $name {
-				$(#[property(get, set $(, $($attr),*)?)] pub $prop: $type),*
-			}
-
-			#[glib::object_subclass]
-			impl ObjectSubclass for $name {
-				const NAME: &'static str = {
-					const RAW: &[u8] = concat!(module_path!(), "_", stringify!($name)).as_bytes();
-					const LEN: usize = RAW.len();
-					const BUF: [u8; LEN] = {
-						let mut out = [b'_'; LEN];
-						let mut i = 0;
-						while i < LEN {
-							let b = RAW[i];
-							// Keep valid GType characters; replace ':' and anything else with '_'
-							if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' {
-								out[i] = b;
-							}
-							i += 1;
-						}
-						out
-					};
-					match std::str::from_utf8(&BUF) {
-						Ok(s) => s,
-						Err(_) => unreachable!(),
-					}
-				};
-				type Type = super::$name;
-				type ParentType = Object;
-			}
-
-			#[glib::derived_properties]
-			impl ObjectImpl for $name {}
-		}
-	};
+		self.current.replace(new);
+	}
 }

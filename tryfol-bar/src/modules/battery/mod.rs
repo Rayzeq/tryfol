@@ -1,21 +1,20 @@
-use std::{
-	cell::{Cell, RefCell},
-	collections::HashMap,
-	rc::Rc,
-};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use futures::{StreamExt, select};
 use gtk4::{
 	Box, Label,
 	gdk::Monitor,
-	glib::{self, ControlFlow, StrV, clone},
+	glib::{self, ControlFlow, clone},
 	prelude::*,
 };
 use log::error;
 use tokio::sync::OnceCell;
 
 use super::system_bus;
-use crate::MainWindow;
+use crate::{
+	MainWindow,
+	state::{Classes, Prop},
+};
 
 mod logitech;
 mod upower;
@@ -29,31 +28,41 @@ use upower::{
 static BATTERY: OnceCell<DeviceProxy> = OnceCell::const_new();
 static POWER_PROFILES: OnceCell<PowerProfilesProxy> = OnceCell::const_new();
 
-state! {
-	State,
-	warn_visible: Cell<bool>,
-	warn_tooltip: RefCell<String>,
-	main_text: RefCell<String>,
-	main_classes: RefCell<StrV>,
-	time_text: RefCell<String>,
-	time_visible: Cell<bool>,
-	health_text: RefCell<String>
+struct State {
+	warning: Prop<Label, Option<String>>,
+	main_text: Prop<Label, str>,
+	main_classes: Classes,
+	time_text: Prop<Label, str>,
+	time_visible: Prop<Label, bool>,
+	health: Prop<Label, str>,
 }
 
 pub struct Module {
-	state: State,
+	state: Rc<State>,
 	logitech: Rc<RefCell<LogitechState>>,
 }
 
 #[derive(Default)]
 struct LogitechState {
-	devices: HashMap<logitech::Id, logitech::Device>,
+	devices: HashMap<logitech::Id, Rc<logitech::Device>>,
 	monitors: HashMap<Box, HashMap<logitech::Id, Label>>,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let state = State::new();
+		let state = Rc::new(State {
+			warning: Prop::new(|w, warning| {
+				w.set_tooltip_text(warning.as_deref());
+				w.set_visible(warning.is_some());
+			}),
+			main_text: Prop::default(),
+			main_classes: Classes::default(),
+			time_text: Prop::default(),
+			time_visible: Prop::new(|w, visible| {
+				w.set_visible(*visible);
+			}),
+			health: Prop::default(),
+		});
 
 		// update every 15 seconds (upower refresh its data every 30 seconds)
 		glib::timeout_add_seconds_local(
@@ -62,7 +71,7 @@ impl Module {
 				#[strong]
 				state,
 				move || {
-					let state = state.clone();
+					let state = Rc::clone(&state);
 					glib::spawn_future_local(async move { update(&state).await });
 					ControlFlow::Continue
 				}
@@ -111,34 +120,12 @@ impl Module {
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
-		self.state
-			.bind_property("warn-visible", &main.power_warning, "visible")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("warn-tooltip", &main.power_warning, "tooltip-text")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("main-text", &main.battery_percentage, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("main-classes", &main.battery_percentage, "css-classes")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("time-text", &main.battery_time_to, "label")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("time-visible", &main.battery_time_to, "visible")
-			.sync_create()
-			.build();
-		self.state
-			.bind_property("health-text", &main.battery_health, "label")
-			.sync_create()
-			.build();
+		self.state.warning.add(&main.power_warning);
+		self.state.main_text.add(&main.battery_percentage);
+		self.state.main_classes.add_widget(&main.battery_percentage);
+		self.state.time_text.add(&main.battery_time_to);
+		self.state.time_visible.add(&main.battery_time_to);
+		self.state.health.add(&main.battery_health);
 
 		let mut logitech = self.logitech.borrow_mut();
 		let devices = logitech
@@ -191,7 +178,9 @@ async fn update(state: &State) {
 }
 
 async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<()> {
-	state.set_health_text(format!("󰣐  {:.0}%", battery.capacity().await?));
+	state
+		.health
+		.set(format!("󰣐  {:.0}%", battery.capacity().await?));
 
 	let charge = battery.percentage().await?;
 	let (icon, class, time) = match battery.state().await? {
@@ -207,17 +196,17 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 		UPowerState::Unknown => ("?", "", None),
 	};
 
-	let mut classes = StrV::new();
-	classes.push(class.into());
+	let mut classes = Vec::new();
+	classes.push(class);
 	let warn_level = battery.warning_level().await?;
 	match warn_level {
-		WarningLevel::Low => classes.push("warning".into()),
-		WarningLevel::Critical => classes.push("critical".into()),
+		WarningLevel::Low => classes.push("warning"),
+		WarningLevel::Critical => classes.push("critical"),
 		_ => (),
 	}
-	state.set_main_classes(classes);
+	state.main_classes.set(classes);
 
-	state.set_main_text(format!("{icon}  {charge:.0}%"));
+	state.main_text.set(format!("{icon}  {charge:.0}%"));
 
 	if let Some(seconds) = time
 		&& seconds != 0
@@ -226,14 +215,14 @@ async fn try_update(state: &State, battery: &DeviceProxy<'_>) -> anyhow::Result<
 		let (hours, minutes) = (minutes / 60, minutes % 60);
 
 		if hours == 0 {
-			state.set_time_text(format!("󰅐  {minutes}min"));
+			state.time_text.set(format!("󰅐  {minutes}min"));
 		} else {
-			state.set_time_text(format!("󰅐  {hours}h {minutes}min"));
+			state.time_text.set(format!("󰅐  {hours}h {minutes}min"));
 		}
 
-		state.set_time_visible(true);
+		state.time_visible.set(true);
 	} else {
-		state.set_time_visible(false);
+		state.time_visible.set(false);
 	}
 
 	Ok(())
@@ -254,19 +243,15 @@ async fn update_warn(state: &State) {
 		return;
 	};
 
-	let text = match power_profiles.performance_degraded().await {
-		Ok(PerformanceDegradationReason::None) => {
-			state.set_warn_visible(false);
-			return;
-		}
-		Ok(PerformanceDegradationReason::LapDetected) => "Lap detected",
-		Ok(PerformanceDegradationReason::HighOperatingTemperature) => "High temperature",
-		Ok(PerformanceDegradationReason::Unknown) => "Unknown (fix code !)",
+	let warning = match power_profiles.performance_degraded().await {
+		Ok(PerformanceDegradationReason::None) => None,
+		Ok(PerformanceDegradationReason::LapDetected) => Some("Lap detected"),
+		Ok(PerformanceDegradationReason::HighOperatingTemperature) => Some("High temperature"),
+		Ok(PerformanceDegradationReason::Unknown) => Some("Unknown (fix code !)"),
 		Err(e) => {
 			error!("Error while getting performance degradation reason: {e:?}");
 			return;
 		}
 	};
-	state.set_warn_visible(true);
-	state.set_warn_tooltip(text);
+	state.warning.set(warning.map(ToOwned::to_owned));
 }

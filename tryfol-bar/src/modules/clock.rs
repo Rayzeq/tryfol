@@ -1,52 +1,45 @@
-use std::{cell::RefCell, time::Duration};
+use std::{rc::Rc, time::Duration};
 
 use gtk4::{
+	MenuButton,
 	gdk::Monitor,
-	glib::{self, ControlFlow, clone, object::ObjectExt},
+	glib::{self, ControlFlow, clone},
 };
 use jiff::ZonedDateTime;
 
-use crate::MainWindow;
-
-state! {
-	State,
-	text: RefCell<String>
-}
+use crate::{MainWindow, state::Prop};
 
 pub struct Module {
-	state: State,
+	text: Rc<Prop<MenuButton, str>>,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let state = State::new();
+		let text = Rc::new(Prop::default());
 
 		glib::timeout_add_local(
 			Duration::from_secs(1),
 			clone!(
 				#[strong]
-				state,
+				text,
 				move || {
 					let time = ZonedDateTime::now()
 						.strftime("%d %b %Y %T")
 						.to_string()
 						.to_lowercase();
-					state.set_text(time);
+					text.set(time);
 					ControlFlow::Continue
 				}
 			),
 		);
 
-		Self { state }
+		Self { text }
 	}
 }
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
-		self.state
-			.bind_property("text", &main.clock, "label")
-			.sync_create()
-			.build();
+		self.text.add(&main.clock);
 	}
 
 	fn remove_monitor(&self, _main: &MainWindow) {}

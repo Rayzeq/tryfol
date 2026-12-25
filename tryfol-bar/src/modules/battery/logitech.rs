@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use futures::StreamExt;
-use gtk4::{Label, glib::StrV, prelude::*};
+use gtk4::{Label, prelude::*};
 use log::error;
 use openlogi_core::device::{
 	BatteryInfo, BatteryLevel, BatteryStatus, DeviceKind, prettify_codename,
@@ -9,30 +9,31 @@ use openlogi_core::device::{
 use openlogi_hid::{Enumerator, host::backend, inventory::events::event_channel, watch_hotplug};
 
 use super::{LogitechState, battery_level_icon};
+use crate::state::{Classes, Prop};
 
 pub type Id = (String, u8);
 
-state! {
-	Device,
-	text: RefCell<String>,
-	tooltip: RefCell<String>,
-	classes: RefCell<StrV>
+pub struct Device {
+	text: Prop<Label, str>,
+	tooltip: Prop<Label, str>,
+	classes: Classes,
+}
+
+impl Device {
+	fn new() -> Self {
+		Self {
+			text: Prop::default(),
+			tooltip: Prop::new(|w, tooltip| w.set_tooltip_text(Some(tooltip))),
+			classes: Classes::default(),
+		}
+	}
 }
 
 pub fn widget_for_device(device: &Device) -> Label {
-	let label = Label::default();
-	device
-		.bind_property("text", &label, "label")
-		.sync_create()
-		.build();
-	device
-		.bind_property("tooltip", &label, "tooltip_text")
-		.sync_create()
-		.build();
-	device
-		.bind_property("classes", &label, "css_classes")
-		.sync_create()
-		.build();
+	let label = Label::builder().css_classes(["right"]).build();
+	device.text.add(&label);
+	device.tooltip.add(&label);
+	device.classes.add_widget(&label);
 	label
 }
 
@@ -72,9 +73,9 @@ pub async fn watch(state: Rc<RefCell<LogitechState>>) {
 						} else {
 							state
 								.devices
-								.insert((receiver_id.clone(), device.slot), Device::new());
+								.insert((receiver_id.clone(), device.slot), Rc::new(Device::new()));
 							let state_device =
-								state.devices[&(receiver_id.clone(), device.slot)].clone();
+								Rc::clone(&state.devices[&(receiver_id.clone(), device.slot)]);
 							for (container, labels) in &mut state.monitors {
 								let label = widget_for_device(&state_device);
 								container.append(&label);
@@ -88,9 +89,7 @@ pub async fn watch(state: Rc<RefCell<LogitechState>>) {
 							device
 								.codename
 								.as_deref()
-								.map(prettify_codename)
-								.as_ref()
-								.unwrap_or(&inventory.receiver.name),
+								.map_or_else(|| inventory.receiver.name.clone(), prettify_codename),
 							device.kind,
 							&battery,
 						);
@@ -120,7 +119,7 @@ pub async fn watch(state: Rc<RefCell<LogitechState>>) {
 	}
 }
 
-pub fn update_device(device: &Device, name: &str, kind: DeviceKind, battery: &BatteryInfo) {
+pub fn update_device(device: &Device, name: String, kind: DeviceKind, battery: &BatteryInfo) {
 	let charge = battery.percentage.map(f64::from).or(match battery.level {
 		BatteryLevel::Critical => Some(5.),
 		BatteryLevel::Low => Some(20.),
@@ -152,21 +151,17 @@ pub fn update_device(device: &Device, name: &str, kind: DeviceKind, battery: &Ba
 		|| format!("{device_icon} {slow_icon}{icon}"),
 		|percentage| format!("{device_icon} {slow_icon}{icon}  {percentage}%"),
 	);
-	device.set_text(text);
-	device.set_tooltip(name);
+	device.text.set(text);
+	device.tooltip.set(name);
 
-	let mut classes = StrV::new();
-	classes.push(class.into());
-	classes.push("right".into());
+	let mut classes = Vec::new();
+	classes.push(class);
 	if battery.needs_attention() {
-		classes.push(
-			if battery.level == BatteryLevel::Critical {
-				"critical"
-			} else {
-				"warning"
-			}
-			.into(),
-		);
+		classes.push(if battery.level == BatteryLevel::Critical {
+			"critical"
+		} else {
+			"warning"
+		});
 	}
-	device.set_classes(classes);
+	device.classes.set(classes);
 }

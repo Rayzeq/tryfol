@@ -1,8 +1,9 @@
-use std::{cell::RefCell, iter, process::Stdio};
+use std::{iter, process::Stdio, rc::Rc};
 
 use ashpd::desktop::settings::{ColorScheme, Settings};
 use futures::{StreamExt, stream};
 use gtk4::{
+	Button,
 	gdk::Monitor,
 	glib::{self, clone},
 	prelude::*,
@@ -10,24 +11,19 @@ use gtk4::{
 use log::error;
 use tokio::process::Command;
 
-use crate::MainWindow;
-
-state! {
-	State,
-	text: RefCell<String>
-}
+use crate::{MainWindow, state::Prop};
 
 pub struct Module {
-	state: State,
+	text: Rc<Prop<Button, str>>,
 }
 
 impl Module {
 	pub fn new() -> Self {
-		let state = State::new();
+		let text = Rc::new(Prop::default());
 
 		glib::spawn_future_local(clone!(
 			#[strong]
-			state,
+			text,
 			async move {
 				let settings = match Settings::new().await {
 					Ok(x) => x,
@@ -55,26 +51,26 @@ impl Module {
 					};
 					let mut events = stream::iter(iter::once(color_scheme)).chain(events);
 					while let Some(color_scheme) = events.next().await {
-						state.set_text(match color_scheme {
-							ColorScheme::NoPreference => "?",
-							ColorScheme::PreferDark => "󰖙",
-							ColorScheme::PreferLight => "",
-						});
+						text.set(
+							match color_scheme {
+								ColorScheme::NoPreference => "?",
+								ColorScheme::PreferDark => "󰖙",
+								ColorScheme::PreferLight => "",
+							}
+							.to_owned(),
+						);
 					}
 				}
 			}
 		));
 
-		Self { state }
+		Self { text }
 	}
 }
 
 impl super::Module for Module {
 	fn add_monitor(&self, _monitor: &Monitor, main: &MainWindow) {
-		self.state
-			.bind_property("text", &main.darkman, "label")
-			.sync_create()
-			.build();
+		self.text.add(&main.darkman);
 		main.darkman.connect_clicked(|_| {
 			match Command::new("darkman")
 				.arg("toggle")

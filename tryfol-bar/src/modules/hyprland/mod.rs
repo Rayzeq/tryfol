@@ -8,7 +8,7 @@ use std::{
 use anyhow::Context;
 use futures::StreamExt;
 use gtk4::{
-	Box, gdk,
+	Box, Label, gdk,
 	glib::{self, clone},
 	prelude::*,
 };
@@ -23,7 +23,7 @@ use hyprland::{
 use log::error;
 use regex::Regex;
 
-use crate::MainWindow;
+use crate::{MainWindow, state::Prop};
 
 mod constellation;
 use constellation::Constellation;
@@ -60,27 +60,28 @@ struct Monitor {
 	workspaces: HashMap<WorkspaceId, Constellation>,
 }
 
-state! {
-	WindowState,
-	#[nullable] title: RefCell<Option<String>>
-}
-
 pub struct Module {
 	monitors: Rc<RefCell<HashMap<String, Monitor>>>,
-	window_state: WindowState,
+	window_title: Rc<Prop<Label, Option<String>>>,
 }
 
 impl Module {
 	pub fn new() -> Self {
 		let monitors: Rc<RefCell<HashMap<String, Monitor>>> = Rc::default();
-		let window_state = WindowState::new();
+		let window_title = Rc::new(Prop::new(|w: &Label, title: &Option<String>| {
+			if let Some(title) = &title {
+				w.set_label(title);
+			}
+			w.set_tooltip_markup(title.as_deref());
+			w.set_visible(title.is_some());
+		}));
 		glib::spawn_future_local(clone!(
 			#[strong]
 			monitors,
 			#[strong]
-			window_state,
+			window_title,
 			async move {
-				if let Err(e) = run(monitors, window_state).await {
+				if let Err(e) = run(monitors, window_title).await {
 					error!("Error in Hyprland module: {e:?}");
 				} else {
 					error!("Hyprland events stopped");
@@ -90,26 +91,14 @@ impl Module {
 
 		Self {
 			monitors,
-			window_state,
+			window_title,
 		}
 	}
 }
 
 impl super::Module for Module {
 	fn add_monitor(&self, monitor: &gdk::Monitor, main: &MainWindow) {
-		self.window_state
-			.bind_property("title", &main.window, "label")
-			.sync_create()
-			.build();
-		self.window_state
-			.bind_property("title", &main.window, "tooltip-markup")
-			.sync_create()
-			.build();
-		self.window_state
-			.bind_property("title", &main.window, "visible")
-			.transform_to(|_, title: Option<String>| Some(title.is_some()))
-			.sync_create()
-			.build();
+		self.window_title.add(&main.window);
 
 		let finish_init =
 			|name, container: &Box, monitors: &Rc<RefCell<HashMap<String, Monitor>>>| {
@@ -189,7 +178,7 @@ impl Monitor {
 
 async fn run(
 	monitors: Rc<RefCell<HashMap<String, Monitor>>>,
-	window_state: WindowState,
+	window_title: Rc<Prop<Label, Option<String>>>,
 ) -> anyhow::Result<()> {
 	let mut events = EventStream::new();
 
@@ -200,7 +189,7 @@ async fn run(
 			title: client.title,
 			address: client.address,
 		});
-		window_state.set_title(Some(current_window));
+		window_title.set(Some(current_window));
 	}
 	sync_monitors(&monitors).await?;
 
@@ -260,7 +249,7 @@ async fn run(
 			}
 			Event::ActiveWindowChanged(event) => {
 				let current_window = event.as_ref().map(format_window);
-				window_state.set_title(current_window);
+				window_title.set(current_window);
 			}
 			Event::WindowOpened(event) => {
 				let should_kill = AUTOKILL.contains(&event.window_title.as_str());
