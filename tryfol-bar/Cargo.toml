@@ -15,32 +15,30 @@ gml-macros.workspace = true
 
 anyhow.workspace = true
 ashpd = { workspace = true, features = ["settings"] }
-hyprland.workspace = true
+futures.workspace = true
+gtk4.workspace = true
+gtk4-layer-shell.workspace = true
+html-escape.workspace = true
+hyprland = { workspace = true, features = ["listener"] }
 jiff.workspace = true
 libpulse-binding = { workspace = true, features = ["pa_v15"] }
 libpulse-glib-binding = { workspace = true, features = ["pa_v15"] }
 log.workspace = true
 openlogi-core.workspace = true
 openlogi-hid.workspace = true
-psutil = { workspace = true, default-features = false, features = ["cpu", "memory", "sensors"] }
+psutil = { workspace = true, features = ["cpu", "memory", "sensors"] }
+regex.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_repr.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tokio-udev.workspace = true
 zbus = { workspace = true, features = ["proxy", "object-manager"] }
 zbus_systemd = { workspace = true, features = ["login1"] }
 
 grass = "0.13.2"
-gtk4 = { version = "0.11.5", features = ["v4_24"] }
-gtk4-layer-shell = "0.9.0"
-html-escape = "0.3.1"
 libc = "0.2.153"
-regex = "1.10.4"
-serde = { version = "1.0.201", features = ["derive"] }
-serde_json = "1.0.117"
-futures = "0.3.28"
 rtnetlink = "0.24.0"
-async-stream = "0.3.5"
 simple_logger = { version = "5.0.0", default-features = false, features = ["colors", "stderr"] }
 async-recursion = "1.1.1"
-serde_repr = "0.1.19"
 reqwest = "0.13.5"
 wl-nl80211 = "0.9.0"
