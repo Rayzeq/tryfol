@@ -55,7 +55,7 @@ pub fn init(root: &gtk::Box) {
 
 	let task = glib::spawn_future_local(async move {
 		let Err(e) = run_host(&mut tray).await;
-		error!("Error while running the status notifier host: {e}");
+		error!("Error while running the status notifier host: {e:?}");
 	});
 	// stop the task when the widget is dropped
 	root.connect_destroy(move |_| {
@@ -157,11 +157,11 @@ impl Item {
 		let root = this.root.clone();
 
 		if let Err(e) = this.setup().await {
-			error!("Error setting up systray item {id}: {e}");
+			error!("Error setting up systray item {id}: {e:?}");
 		}
 		let task = glib::spawn_future_local(async move {
 			let Err(e) = this.listen().await;
-			error!("Error while handling events: {e}");
+			error!("Error while handling events: {e:?}");
 		});
 
 		Ok(ItemDisplay {
@@ -196,7 +196,7 @@ impl Item {
 						let item_is_menu = match item.item_is_menu().await {
 							Ok(x) => x,
 							Err(e) => {
-								error!("Cannot check whether item is a menu: {e}");
+								error!("Cannot check whether item is a menu: {e:?}");
 								false
 							}
 						};
@@ -211,7 +211,7 @@ impl Item {
 							}
 						};
 						if let Err(e) = result {
-							error!("Error while handling left click: {e}");
+							error!("Error while handling left click: {e:?}");
 						}
 					}
 				));
@@ -228,7 +228,7 @@ impl Item {
 					async move {
 						#[allow(clippy::cast_possible_truncation)]
 						if let Err(e) = item.secondary_activate(x as i32, y as i32).await {
-							error!("Error while handling middle click: {e}");
+							error!("Error while handling middle click: {e:?}");
 						}
 					}
 				));
@@ -249,7 +249,7 @@ impl Item {
 					async move {
 						#[allow(clippy::cast_possible_truncation)]
 						if let Err(e) = Self::popup_menu(item, menu, x as i32, y as i32).await {
-							error!("Error while handling right click: {e}");
+							error!("Error while handling right click: {e:?}");
 						}
 					}
 				));
@@ -267,13 +267,13 @@ impl Item {
 						if dx != 0. {
 							#[allow(clippy::cast_possible_truncation)]
 							if let Err(e) = item.scroll(dx as i32, Orientation::Horizontal).await {
-								error!("Error while handling scroll event: {e}");
+								error!("Error while handling scroll event: {e:?}");
 							}
 						}
 						if dy != 0. {
 							#[allow(clippy::cast_possible_truncation)]
 							if let Err(e) = item.scroll(dy as i32, Orientation::Vertical).await {
-								error!("Error while handling scroll event: {e}");
+								error!("Error while handling scroll event: {e:?}");
 							}
 						}
 					}
@@ -304,7 +304,7 @@ impl Item {
 	async fn title_changed(&self) {
 		match self.item.title().await {
 			Ok(new_title) => self.root.set_better_tooltip(Some(new_title)),
-			Err(e) => error!("Cannot get item title: {e}"),
+			Err(e) => error!("Cannot get item title: {e:?}"),
 		}
 	}
 
@@ -327,7 +327,7 @@ impl Item {
 		self.icon = match self.item.icon(Self::SIZE, self.base.scale_factor()).await {
 			Ok(x) => x,
 			Err(e) => {
-				error!("Cannot get item icon: {e}");
+				error!("Cannot get item icon: {e:?}");
 				return;
 			}
 		};
@@ -344,7 +344,7 @@ impl Item {
 		{
 			Ok(x) => x,
 			Err(e) => {
-				error!("Cannot get item attention icon: {e}");
+				error!("Cannot get item attention icon: {e:?}");
 				return;
 			}
 		};
@@ -361,7 +361,7 @@ impl Item {
 		{
 			Ok(x) => x,
 			Err(e) => {
-				error!("Cannot get item attention icon: {e}");
+				error!("Cannot get item attention icon: {e:?}");
 				return;
 			}
 		};
@@ -381,7 +381,7 @@ impl Item {
 					let _ = menu.insert(new_menu);
 				}
 			}
-			Err(e) => error!("Cannot get item menu: {e}"),
+			Err(e) => error!("Cannot get item menu: {e:?}"),
 		}
 	}
 

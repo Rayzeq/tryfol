@@ -354,7 +354,7 @@ impl Backlight {
 						.set_brightness(subsytem.to_owned(), sysname.to_owned(), new_value)
 						.await
 				{
-					error!("Cannot set device brightness: {e}");
+					error!("Cannot set device brightness: {e:?}");
 				}
 
 				current_brightness.set(Some(new_value));

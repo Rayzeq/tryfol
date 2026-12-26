@@ -35,7 +35,7 @@ async fn main() -> () {
 	let app = App::new();
 
 	let Err(e) = app.run().await;
-	error!("{e}");
+	error!("{e:?}");
 }
 
 impl App {
@@ -88,7 +88,7 @@ impl App {
 				let handle = spawn(
 					async {
 						if let Err(e) = future.await {
-							error!("{e}");
+							error!("{e:?}");
 							return Err(e);
 						}
 						Ok(())

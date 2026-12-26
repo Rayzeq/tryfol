@@ -440,7 +440,7 @@ impl StandardMenuItem {
 					self.icon.set_paintable(Some(&x));
 				}
 				Err(e) => {
-					error!("Cannot load icon: {e}");
+					error!("Cannot load icon: {e:?}");
 				}
 			}
 		} else {

@@ -134,7 +134,7 @@ impl Watcher {
 		let emitter = emitter.to_owned();
 		tokio::spawn(async move {
 			if let Err(e) = Self::wait_for_service_exit(&connection, bus_name.as_ref()).await {
-				error!("Error while waiting for {bus_name} to disappear: {e}");
+				error!("Error while waiting for {bus_name} to disappear: {e:?}");
 			}
 
 			let mut hosts = this.hosts.lock().await;
@@ -151,10 +151,10 @@ impl Watcher {
 					.is_status_notifier_host_registered_changed(&emitter)
 					.await
 			{
-				error!("Error while sending is_status_notifier_host_registered signal: {e}");
+				error!("Error while sending is_status_notifier_host_registered signal: {e:?}");
 			}
 			if let Err(e) = Self::status_notifier_host_unregistered(&emitter).await {
-				error!("Error while sending status_notifier_host_unregistered signal: {e}");
+				error!("Error while sending status_notifier_host_unregistered signal: {e:?}");
 			}
 		});
 
@@ -187,7 +187,7 @@ impl Watcher {
 		let emitter = emitter.to_owned();
 		tokio::spawn(async move {
 			if let Err(e) = Self::wait_for_service_exit(&connection, bus_name.as_ref()).await {
-				error!("Error while waiting for {bus_name} to disappear: {e}");
+				error!("Error while waiting for {bus_name} to disappear: {e:?}");
 			}
 
 			if !this.items.lock().await.remove(&item_id) {
@@ -198,10 +198,10 @@ impl Watcher {
 				.registered_status_notifier_items_changed(&emitter)
 				.await
 			{
-				error!("Error while sending registered_status_notifier_items signal: {e}");
+				error!("Error while sending registered_status_notifier_items signal: {e:?}");
 			}
 			if let Err(e) = Self::status_notifier_item_unregistered(&emitter, &item_id).await {
-				error!("Error while sending status_notifier_item_unregistered signal: {e}");
+				error!("Error while sending status_notifier_item_unregistered signal: {e:?}");
 			}
 		});
 

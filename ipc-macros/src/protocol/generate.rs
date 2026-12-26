@@ -278,7 +278,7 @@ impl Protocol {
 								// client disconnected (may have crashed or cancelled all calls)
 								return;
 							}
-							::ipc::log::error!("Error while sending packet to client: {e}");
+							::ipc::log::error!("Error while sending packet to client: {e:?}");
 						} else {
 							// we don't really care if we can't flush
 							let _ = ::ipc::tokio::io::AsyncWriteExt::flush(&mut $tx).await;
@@ -302,7 +302,7 @@ impl Protocol {
 									// client quitted normally
 									break;
 								}
-								::ipc::log::error!("Error receiving message from client: {e}");
+								::ipc::log::error!("Error receiving message from client: {e:?}");
 								break;
 							}
 						},

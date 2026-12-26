@@ -571,14 +571,14 @@ impl MprisController {
 						// let pid = match player.pid().await {
 						// 	Ok(x) => x,
 						// 	Err(e) => {
-						// 		error!("Cannot get mpris player pid: {e}");
+						// 		error!("Cannot get mpris player pid: {e:?}");
 						// 		return;
 						// 	}
 						// };
 						// let windows = match hyprland::windows().await {
 						// 	Ok(x) => x,
 						// 	Err(e) => {
-						// 		error!("Cannot get window list: {e}");
+						// 		error!("Cannot get window list: {e:?}");
 						// 		return;
 						// 	}
 						// };
@@ -587,7 +587,7 @@ impl MprisController {
 						// 	return;
 						// };
 						// if let Err(e) = hyprland::change_workspace(window.workspace.id()).await {
-						// 	error!("Cannot switch workspace: {e}");
+						// 	error!("Cannot switch workspace: {e:?}");
 						// }
 					}
 				));
@@ -611,7 +611,7 @@ impl MprisController {
 			timeslider_handle,
 		};
 		if let Err(e) = this.update().await {
-			error!("Cannot update mpris controller: {e}");
+			error!("Cannot update mpris controller: {e:?}");
 		}
 
 		this
@@ -631,7 +631,7 @@ impl MprisController {
 				move |texture| async move {
 					match texture {
 						Ok(texture) => cover.set_paintable(Some(&texture)),
-						Err(e) => error!("Cannot get media art: {e}"),
+						Err(e) => error!("Cannot get media art: {e:?}"),
 					}
 				}
 			)));
@@ -757,7 +757,7 @@ impl TimeSlider {
 		};
 		let update_handle = glib::spawn_future_local(async move {
 			if let Err(e) = this.setup().await {
-				error!("Cannot setup time slider: {e}");
+				error!("Cannot setup time slider: {e:?}");
 			}
 		});
 
@@ -780,7 +780,7 @@ impl TimeSlider {
 						Err(zbus::Error::FDO(e))
 							if matches!(*e, zbus::fdo::Error::ServiceUnknown(_)) => {}
 						Err(e) => {
-							error!("Error while updating player time slider: {e}");
+							error!("Error while updating player time slider: {e:?}");
 						}
 					}
 				}

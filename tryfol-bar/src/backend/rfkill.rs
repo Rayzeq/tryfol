@@ -14,7 +14,7 @@ thread_local! {
 			#[strong] manager,
 			async move {
 				if let Err(e) = manager.listen().await {
-					error!("Error while listening to rkill events: {e}");
+					error!("Error while listening to rkill events: {e:?}");
 				}
 			}
 		));

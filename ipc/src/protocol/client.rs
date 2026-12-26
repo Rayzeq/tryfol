@@ -83,7 +83,7 @@ where
 					}
 					Err(e) => {
 						if e.kind() != ErrorKind::UnexpectedEof {
-							error!("Error while receiving response: {e}");
+							error!("Error while receiving response: {e:?}");
 						}
 						// drop all callbacks (and it turn, channel receiving ends), allowing call to detect the crash
 						callbacks.write().await.clear();

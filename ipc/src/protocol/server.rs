@@ -33,7 +33,7 @@ where
 						client_tasks.push(handle_client(server, PacketReceiver::new(rx), BufWriter::new(tx)));
 					}
 					Err(e) => {
-						error!("Error accepting client: {e}");
+						error!("Error accepting client: {e:?}");
 					}
 				}
 			},

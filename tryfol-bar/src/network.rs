@@ -147,7 +147,7 @@ async fn update(
 					.find(|(_, (r#type, _))| *r#type == rfkill::Type::Wlan)
 					.is_none_or(|(_, (_, state))| *state),
 				Err(e) => {
-					error!("Cannot get rfkill state: {e}");
+					error!("Cannot get rfkill state: {e:?}");
 					false
 				}
 			};

@@ -63,7 +63,7 @@ pub async fn run_host(host: &mut impl Host) -> zbus::Result<Infallible> {
 				host.item_registered(&item_id, item).await;
 				items.insert(item_id);
 			}
-			Err(e) => error!("{item_id} is not a valid item id: {e}"),
+			Err(e) => error!("{item_id} is not a valid item id: {e:?}"),
 		}
 	}
 
@@ -81,7 +81,7 @@ pub async fn run_host(host: &mut impl Host) -> zbus::Result<Infallible> {
 							items.insert(item_id.to_owned());
 							host.item_registered(item_id, item).await;
 						}
-						Err(e) => error!("{item_id} is not a valid item id: {e}"),
+						Err(e) => error!("{item_id} is not a valid item id: {e:?}"),
 					}
 				}
 			}

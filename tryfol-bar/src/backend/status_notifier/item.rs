@@ -207,7 +207,7 @@ impl Item {
 			match event.args() {
 				Ok(args) => Some(Event::NewStatus(args.status)),
 				Err(e) => {
-					error!("Cannot parse signal args: {e}");
+					error!("Cannot parse signal args: {e:?}");
 					None
 				}
 			}
