@@ -9,7 +9,7 @@ use tokio::{
 	time::timeout,
 };
 use tokio_util::sync::CancellationToken;
-use tracing::{Instrument, error, info_span};
+use tracing::{Instrument, error, info_span, level_filters::LevelFilter};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use tryfol_daemon::{modules::Module, tracing::LogStore};
 use tryfol_ipc::daemon_control::{
@@ -42,6 +42,7 @@ impl App {
 	pub fn new() -> Self {
 		let log_store = LogStore::default();
 		tracing_subscriber::registry()
+			.with(LevelFilter::INFO)
 			.with(tracing_subscriber::fmt::layer())
 			.with(log_store.layer())
 			.init();
