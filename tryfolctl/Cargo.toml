@@ -9,5 +9,5 @@ tryfol-ipc.workspace = true
 clap = { workspace = true, features = ["derive"] }
 futures.workspace = true
 terminal_size.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 which.workspace = true
