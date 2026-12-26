@@ -1,5 +1,3 @@
-use std::cmp::max;
-
 use gtk::{
 	Allocation, Orientation, Widget,
 	glib::{self, Object},
@@ -58,8 +56,8 @@ impl LayoutManagerImpl for StopFuckingWithMyClockLayoutImpl {
 		None
 	}
 
-	fn request_mode(&self, widget: &gtk::Widget) -> gtk::SizeRequestMode {
-		self.parent_request_mode(widget)
+	fn request_mode(&self, _widget: &gtk::Widget) -> gtk::SizeRequestMode {
+		gtk::SizeRequestMode::ConstantSize
 	}
 
 	fn measure(
@@ -68,6 +66,13 @@ impl LayoutManagerImpl for StopFuckingWithMyClockLayoutImpl {
 		orientation: Orientation,
 		for_size: i32,
 	) -> (i32, i32, i32, i32) {
+		if orientation == Orientation::Vertical {
+			let height = widget.height_request();
+			// -1 means unset
+			assert!(height >= 0, "set height-request on this widget");
+			return (height, height, -1, -1);
+		}
+
 		let mut minimum = 0;
 		let mut natural = 0;
 
@@ -83,13 +88,8 @@ impl LayoutManagerImpl for StopFuckingWithMyClockLayoutImpl {
 
 		for child in [left, center, right] {
 			let (child_min, child_nat, _, _) = child.measure(orientation, for_size);
-			if orientation == Orientation::Horizontal {
-				minimum += child_min;
-				natural += child_nat;
-			} else {
-				minimum = max(minimum, child_min);
-				natural = max(natural, child_nat);
-			}
+			minimum += child_min;
+			natural += child_nat;
 		}
 
 		(minimum, natural, -1, -1)

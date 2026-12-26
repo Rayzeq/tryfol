@@ -7,10 +7,10 @@ use things::StopFuckingWithMyClockLayout;
 
 ApplicationWindow #root {
 	application: app
-	height_request: 40
 
 	@child Box #main {
 		layout_manager: &StopFuckingWithMyClockLayout::new()
+		height_request: 34
 
 		Box {
 			Box #workspaces .module {}
