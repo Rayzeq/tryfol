@@ -16,6 +16,8 @@ pub enum StopError {
 	NotRunning,
 	/// Module had to be force stopped because it was stopping too slowly
 	ForceStopped,
+	/// The module produced an error before or while stopping
+	ModuleError(String),
 }
 
 #[derive(Debug, Read, Write)]
@@ -35,6 +37,7 @@ pub enum ModuleStatus {
 	Stopped,
 	Running,
 	Crashed,
+	Stopping,
 }
 
 #[ipc::protocol(

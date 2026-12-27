@@ -94,11 +94,13 @@ async fn main() {
 			Ok(Err(StopError::NotFound)) => println!("No module named {module}"),
 			Ok(Err(StopError::NotRunning)) => println!("Module wasn't running"),
 			Ok(Err(StopError::ForceStopped)) => println!("Module was force stopped"),
+			Ok(Err(StopError::ModuleError(e))) => println!("Module failed with: {e}"),
 			Err(e) => println!("Could not communicate with daemon: {e}"),
 		},
 		Command::Status { module } => match client.status(&module).await {
 			Ok(Ok(ModuleStatus::Stopped)) => println!("Module is stopped"),
 			Ok(Ok(ModuleStatus::Running)) => println!("Module is running"),
+			Ok(Ok(ModuleStatus::Stopping)) => println!("Module is stopping"),
 			Ok(Ok(ModuleStatus::Crashed)) => println!("Module crashed"),
 			Ok(Err(StatusError::NotFound)) => println!("No module named {module}"),
 			Err(e) => println!("Could not communicate with daemon: {e}"),

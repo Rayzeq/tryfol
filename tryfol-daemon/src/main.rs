@@ -11,7 +11,10 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use tracing::{Instrument, error, info_span, level_filters::LevelFilter};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-use tryfol_daemon::{modules::Module, tracing::LogStore};
+use tryfol_daemon::{
+	modules::{Module, bar},
+	tracing::LogStore,
+};
 use tryfol_ipc::daemon_control::{
 	self, LogsError, ModuleStatus, Server, StartError, StatusError, StopError,
 };
@@ -27,12 +30,15 @@ struct App {
 
 enum ModuleState {
 	Running(CancellationToken, JoinHandle<anyhow::Result<()>>),
+	Stopping,
 	Crashed,
 }
 
 #[tokio::main]
 async fn main() -> () {
 	let app = App::new();
+
+	app.register(bar::Module::new()).await;
 
 	let Err(e) = app.run().await;
 	error!("{e:?}");
@@ -64,8 +70,8 @@ impl App {
 	pub async fn run(self) -> io::Result<!> {
 		// drop RwLock guard at the end of the scope
 		{
-			let modules = self.modules.read().await;
 			let mut running_modules = self.running_modules.write().await;
+			let modules = self.modules.read().await;
 			for module in modules.keys().cloned() {
 				// the only error that can be returned from start_module is StartError::NotFound,
 				// which isn't possible here
@@ -106,74 +112,93 @@ impl daemon_control::Server for App {
 	#[expect(clippy::significant_drop_tightening, reason = "false positive")]
 	async fn start(&self, module: String) -> Result<(), StartError> {
 		let mut running_modules = self.running_modules.write().await;
-		let is_running = running_modules.get(&module).is_some_and(|x| {
-			if let ModuleState::Running(_, handle) = x
-				&& !handle.is_finished()
-			{
-				true
-			} else {
-				false
-			}
-		});
+		let is_running = match running_modules.get(&module) {
+			Some(ModuleState::Running(_, handle)) => !handle.is_finished(),
+			Some(ModuleState::Stopping) => true,
+			Some(ModuleState::Crashed) | None => false,
+		};
 		if is_running {
 			return Err(StartError::AlreadyRunning);
 		}
 		Self::start_module(module, &self.modules.read().await, &mut running_modules)
 	}
 
+	#[expect(
+		clippy::significant_drop_tightening,
+		reason = "I don't think I can tighten it more"
+	)]
 	async fn stop(&self, module: String) -> Result<(), StopError> {
 		let mut running_modules = self.running_modules.write().await;
-		if let Some(state) = running_modules.remove(&module) {
-			let ModuleState::Running(token, handle) = state else {
-				return Err(StopError::NotRunning);
-			};
-			if handle.is_finished() {
+		let (module_key, token, handle) = match running_modules.remove_entry(&module) {
+			Some((module, ModuleState::Running(token, handle))) => (module, token, handle),
+			Some((module, state @ (ModuleState::Stopping | ModuleState::Crashed))) => {
+				running_modules.insert(module, state);
 				return Err(StopError::NotRunning);
 			}
-
-			token.cancel();
-			let abort_handle = handle.abort_handle();
-			timeout(Duration::from_secs(10), handle).await.map_or_else(
-				|_| {
-					abort_handle.abort();
-					Err(StopError::ForceStopped)
-				},
-				|x| {
-					#[expect(
-						clippy::unwrap_used,
-						reason = "error if panicked (propagate) or already aborted (not possible)"
-					)]
-					let result = x.unwrap();
-					if result.is_err() {
-						running_modules.insert(module, ModuleState::Crashed);
-					}
-					Ok(())
-				},
-			)
-		} else if self.modules.read().await.contains_key(&module) {
-			Err(StopError::NotRunning)
-		} else {
-			Err(StopError::NotFound)
+			None => {
+				return Err(if self.modules.read().await.contains_key(&module) {
+					StopError::NotRunning
+				} else {
+					StopError::NotFound
+				});
+			}
+		};
+		if handle.is_finished() {
+			if !matches!(handle.await, Ok(Ok(()))) {
+				running_modules.insert(module_key, ModuleState::Crashed);
+			}
+			return Err(StopError::NotRunning);
 		}
+		running_modules.insert(module_key, ModuleState::Stopping);
+		drop(running_modules);
+
+		token.cancel();
+		let abort_handle = handle.abort_handle();
+		// don't hold running_modules over this (potentially) 10 seconds operation
+		let result = timeout(Duration::from_secs(10), handle).await;
+		let mut running_modules = self.running_modules.write().await;
+		running_modules.remove(&module);
+		result.map_or_else(
+			|_| {
+				abort_handle.abort();
+				Err(StopError::ForceStopped)
+			},
+			|result| {
+				if let Err(e) = result
+					.map_err(|e| e.to_string())
+					.and_then(|x| x.map_err(|e| e.to_string()))
+				{
+					running_modules.insert(module, ModuleState::Crashed);
+					Err(StopError::ModuleError(e))
+				} else {
+					Ok(())
+				}
+			},
+		)
 	}
 
+	#[expect(
+		clippy::significant_drop_tightening,
+		reason = "I don't think I can tighten it more"
+	)]
 	async fn status(&self, module: String) -> Result<ModuleStatus, StatusError> {
 		let mut running_modules = self.running_modules.write().await;
 		if let Some(state) = running_modules.get_mut(&module) {
 			let handle = match state {
 				ModuleState::Running(_, handle) => handle,
 				ModuleState::Crashed => return Ok(ModuleStatus::Crashed),
+				ModuleState::Stopping => return Ok(ModuleStatus::Stopping),
 			};
 			if !handle.is_finished() {
 				return Ok(ModuleStatus::Running);
 			}
 
-			if handle.await.is_err() {
-				running_modules.insert(module, ModuleState::Crashed);
-				drop(running_modules);
-				Ok(ModuleStatus::Crashed)
+			if matches!(handle.await, Ok(Ok(()))) {
+				running_modules.remove(&module);
+				Ok(ModuleStatus::Stopped)
 			} else {
-				Ok(ModuleStatus::Running)
+				running_modules.insert(module, ModuleState::Crashed);
+				Ok(ModuleStatus::Crashed)
 			}
 		} else if self.modules.read().await.contains_key(&module) {
 			Ok(ModuleStatus::Stopped)
