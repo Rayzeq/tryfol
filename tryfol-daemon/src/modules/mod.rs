@@ -2,6 +2,8 @@ use std::pin::Pin;
 
 use tokio_util::sync::CancellationToken;
 
+pub mod bar;
+
 pub trait Module {
 	fn name() -> &'static str
 	where

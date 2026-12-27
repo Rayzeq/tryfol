@@ -8,6 +8,7 @@ gml-parser.path = "gml-parser"
 ipc.path = "ipc"
 ipc-macros.path = "ipc-macros"
 tryfol-ipc.path = "tryfol-ipc"
+tryfol-bar.path = "tryfol-bar"
 
 anyhow = "1.0.101"
 ashpd = "0.14.3"

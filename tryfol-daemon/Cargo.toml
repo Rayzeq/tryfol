@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 ipc.workspace = true
 tryfol-ipc.workspace = true
+tryfol-bar.workspace = true
 
 anyhow.workspace = true
 async-stream.workspace = true
