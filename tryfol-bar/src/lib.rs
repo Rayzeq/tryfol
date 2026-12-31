@@ -6,7 +6,6 @@ use std::{
 	backtrace::Backtrace,
 	cell::RefCell,
 	collections::HashMap,
-	env,
 	rc::Rc,
 	sync::atomic::{AtomicBool, Ordering},
 };
@@ -32,7 +31,7 @@ mod network;
 mod things;
 
 pub use extensions::*;
-use modules::*;
+use modules::Module;
 
 import_gml! {
 	pub struct MainWindow from "main.gml" {
@@ -76,15 +75,7 @@ fn run_ui(app: &Application) {
 
 	let state: Rc<RefCell<State>> = Rc::new(RefCell::new(State {
 		windows: HashMap::new(),
-		modules: vec![
-			Box::new(modules::Hyprland::new()),
-			Box::new(modules::Clock::new()),
-			Box::new(modules::Audio::new()),
-			Box::new(modules::Darkman::new()),
-			Box::new(modules::Brightness::new()),
-			Box::new(modules::Battery::new()),
-			Box::new(modules::Psutil::new()),
-		],
+		modules: modules::get_all(),
 	}));
 	for monitor in monitors.iter::<Monitor>() {
 		let monitor = monitor.unwrap();
@@ -127,8 +118,8 @@ fn create_window(app: &Application, monitor: &Monitor, modules: &[Box<dyn Module
 	root.set_anchor(Edge::Top, true);
 
 	if IS_FIRST.load(Ordering::Relaxed) {
-		mpris::Module::init(&main);
-		systray::init(&main.systray);
+		modules::mpris::Module::init(&main);
+		modules::systray::init(&main.systray);
 		bluetooth::init(&main);
 		network::init(&main);
 		IS_FIRST.store(false, Ordering::Relaxed);

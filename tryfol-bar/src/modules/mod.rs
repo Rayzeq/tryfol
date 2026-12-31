@@ -15,14 +15,6 @@ pub mod mpris;
 mod psutil;
 pub mod systray;
 
-pub use audio::Module as Audio;
-pub use battery::Module as Battery;
-pub use brightness::Module as Brightness;
-pub use clock::Module as Clock;
-pub use darkman::Module as Darkman;
-pub use hyprland::Module as Hyprland;
-pub use psutil::Module as Psutil;
-
 static SYSTEM_BUS: OnceCell<Connection> = OnceCell::const_new();
 
 async fn system_bus() -> Option<&'static Connection> {
@@ -38,4 +30,16 @@ async fn system_bus() -> Option<&'static Connection> {
 pub trait Module {
 	fn add_monitor(&self, monitor: &Monitor, main: &MainWindow);
 	fn remove_monitor(&self, main: &MainWindow);
+}
+
+pub fn get_all() -> Vec<Box<dyn Module>> {
+	vec![
+		Box::new(audio::Module::new()),
+		Box::new(battery::Module::new()),
+		Box::new(brightness::Module::new()),
+		Box::new(clock::Module::new()),
+		Box::new(darkman::Module::new()),
+		Box::new(hyprland::Module::new()),
+		Box::new(psutil::Module::new()),
+	]
 }
