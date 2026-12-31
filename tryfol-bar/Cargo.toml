@@ -30,7 +30,7 @@ psutil = { workspace = true, features = ["cpu", "memory", "sensors"] }
 regex.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_repr.workspace = true
-tokio = { workspace = true, features = ["full"] }
+tokio = { workspace = true, features = ["fs", "process"] }
 tokio-udev.workspace = true
 zbus = { workspace = true, features = ["proxy", "object-manager"] }
 zbus_systemd = { workspace = true, features = ["login1"] }
@@ -38,7 +38,6 @@ zbus_systemd = { workspace = true, features = ["login1"] }
 grass = "0.13.2"
 libc = "0.2.153"
 rtnetlink = "0.24.0"
-simple_logger = { version = "5.0.0", default-features = false, features = ["colors", "stderr"] }
 async-recursion = "1.1.1"
 reqwest = "0.13.5"
 wl-nl80211 = "0.9.0"

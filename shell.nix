@@ -24,6 +24,9 @@ pkgs.mkShell {
   '';
 
   env = {
+    # rust-analyser has issues with some proc-macros without this
     RUST_ANALYZER_USE_POSTCARD = 1;
+    # full backtraces to make debugging easier
+    RUST_BACKTRACE = 1;
   };
 }

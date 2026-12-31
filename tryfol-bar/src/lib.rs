@@ -182,10 +182,6 @@ fn setup_gtk_logging() {
 }
 
 pub fn run() -> glib::ExitCode {
-	unsafe {
-		env::set_var("RUST_BACKTRACE", "1");
-	}
-	// simple_logger::init_with_level(log::Level::Warn).unwrap();
 	setup_gtk_logging();
 
 	let app = Application::builder()
@@ -194,13 +190,5 @@ pub fn run() -> glib::ExitCode {
 
 	app.connect_startup(load_css);
 	app.connect_activate(run_ui);
-
-	// let rt = tokio::runtime::Builder::new_multi_thread()
-	// 	.thread_name("main-async-runtime")
-	// 	.enable_all()
-	// 	.build()
-	// 	.expect("Failed to initialize tokio runtime");
-	// let _g = rt.handle().enter();
-
 	app.run()
 }
